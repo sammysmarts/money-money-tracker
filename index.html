@@ -943,7 +943,8 @@
       let bestZacStreak = 0, curZacStreak = 0;
 
       let samPushupTotal = 0, samPushupMax = 0, samPushupDays = 0;
-      let samFreeformCount = 0, zacFreeformCount = 0;
+      let samPrescribedCount = 0, zacPrescribedCount = 0;
+      let zacFreeformCount = 0;
       let zacGymDays = 0, zacHomeDays = 0;
       const monthlyLogs = [];
 
@@ -992,7 +993,8 @@
         const zFF = (d?.zac?.freeform || "").trim();
         const zNote = (d?.zac?.notes || "").trim();
 
-        if (sFF) samFreeformCount++;
+        if (sDone && !sFF) samPrescribedCount++;
+        if (zDone && !zFF) zacPrescribedCount++;
         if (zFF) zacFreeformCount++;
 
         if (sFF || zFF || zNote) {
@@ -1001,7 +1003,7 @@
       }
 
       const pct = Math.round((bothDays / daysInMonth) * 100);
-      const totalFreeform = samFreeformCount + zacFreeformCount;
+      const totalPrescribed = samPrescribedCount + zacPrescribedCount;
       const zlPushupTax = zacFreeformCount * 20;
       const avgReps = samPushupDays > 0 ? Math.round(samPushupTotal / samPushupDays) : 0;
 
@@ -1025,9 +1027,9 @@
             <div class="text-base font-black text-amber-300">${bestTeamStreak}d</div>
             <div class="text-[9px] text-slate-500">best run</div>
           </div>
-          <div class="bg-slate-950/80 border border-purple-500/30 rounded-xl p-2">
-            <div class="text-[9px] uppercase font-bold text-slate-400">Free-Form</div>
-            <div class="text-base font-black text-purple-300">${totalFreeform}</div>
+          <div class="bg-slate-950/80 border border-emerald-500/30 rounded-xl p-2">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Prescribed</div>
+            <div class="text-base font-black text-emerald-300">${totalPrescribed}</div>
             <div class="text-[9px] text-slate-500">combined</div>
           </div>
         </div>
@@ -1056,9 +1058,9 @@
               <div class="font-bold text-white">${bestZacStreak}d</div>
             </div>
             <div class="grid grid-cols-3 px-3 py-1.5 items-center">
-              <div class="text-left text-slate-400 font-semibold">Free-Form</div>
-              <div class="font-bold text-purple-300">${samFreeformCount}</div>
-              <div class="font-bold text-purple-300">${zacFreeformCount}</div>
+              <div class="text-left text-slate-400 font-semibold">Prescribed</div>
+              <div class="font-bold text-emerald-300">${samPrescribedCount}</div>
+              <div class="font-bold text-sky-300">${zacPrescribedCount}</div>
             </div>
             <div class="grid grid-cols-3 px-3 py-2 items-center">
               <div class="text-left text-slate-400 font-semibold">Signature</div>
