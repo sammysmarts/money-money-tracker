@@ -285,6 +285,17 @@
       <button id="logFreeformBtn" class="w-full py-2.5 rounded-xl font-black text-sm bg-purple-500 hover:bg-purple-400 text-slate-950 transition">
         Log Free-Form &amp; Count Today ✓
       </button>
+
+      <!-- After-the-fact ZL Push-up Tax Button (shows when ZL logged free-form and hasn't paid yet) -->
+      <div id="zlTaxPendingBar" class="hidden bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 space-y-2 text-center">
+        <div class="text-[11px] font-bold text-amber-300">20 Push-up Tax Pending for this day</div>
+        <button id="zlDidTaxInlineBtn" class="w-full py-2 rounded-xl font-black text-xs bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">
+          I did the 20 push-ups! 🎉
+        </button>
+      </div>
+      <div id="zlTaxPaidBadge" class="hidden bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2 text-center text-[11px] font-black text-emerald-300">
+        ✅ 20 Push-up Tax Paid for this day!
+      </div>
     </section>
 
     <!-- ZL Free-Form Troll Modal -->
@@ -402,22 +413,36 @@
             mode: l.zac?.mode || r.zac?.mode || "gym",
             checks: Object.assign({}, r.zac?.checks || {}, l.zac?.checks || {}),
             notes: l.zac?.notes || r.zac?.notes || "",
-            freeform: l.zac?.freeform || r.zac?.freeform || ""
+            freeform: l.zac?.freeform || r.zac?.freeform || "",
+            taxPaid: !!(l.zac?.taxPaid || r.zac?.taxPaid)
           }
         };
       });
 
-      // Merge feed: deduplicate by user+text+ts and keep latest 50
-      const seen = new Set();
-      const combinedFeed = [];
+      // Merge feed: deduplicate by user+text+ts, merge reactions, and keep latest 50
+      const feedMap = new Map();
       [...(remoteSt.feed || []), ...(localSt.feed || [])].forEach(item => {
         if (!item || !item.text) return;
         const k = `${item.user}|${item.text}|${item.ts}`;
-        if (!seen.has(k)) {
-          seen.add(k);
-          combinedFeed.push(item);
+        if (!feedMap.has(k)) {
+          feedMap.set(k, {
+            user: item.user,
+            text: item.text,
+            ts: item.ts,
+            reactions: item.reactions ? Object.assign({}, item.reactions) : {}
+          });
+        } else {
+          const existing = feedMap.get(k);
+          const r = item.reactions || {};
+          Object.keys(r).forEach(emoji => {
+            if (!existing.reactions[emoji]) {
+              existing.reactions[emoji] = {};
+            }
+            Object.assign(existing.reactions[emoji], r[emoji]);
+          });
         }
       });
+      const combinedFeed = Array.from(feedMap.values());
 
       return {
         activeUser: localSt.activeUser || "sam",
@@ -944,7 +969,7 @@
 
       let samPushupTotal = 0, samPushupMax = 0, samPushupDays = 0;
       let samPrescribedCount = 0, zacPrescribedCount = 0;
-      let zacFreeformCount = 0;
+      let zacFreeformCount = 0, zacTaxPaidCount = 0;
       let zacGymDays = 0, zacHomeDays = 0;
       const monthlyLogs = [];
 
@@ -995,7 +1020,10 @@
 
         if (sDone && !sFF) samPrescribedCount++;
         if (zDone && !zFF) zacPrescribedCount++;
-        if (zFF) zacFreeformCount++;
+        if (zFF) {
+          if (d?.zac?.taxPaid) zacTaxPaidCount++;
+          else zacFreeformCount++;
+        }
 
         if (sFF || zFF || zNote) {
           monthlyLogs.push({ day: dNum, sFF, zFF, zNote });
@@ -1078,7 +1106,7 @@
           </div>
           <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 flex items-center justify-between gap-2 shrink-0">
             <span class="text-amber-200 font-bold">ZL Push-up Tax:</span>
-            <span class="text-amber-400 font-black">${zlPushupTax} owed</span>
+            <span class="text-amber-400 font-black">${zlPushupTax} owed${zacTaxPaidCount ? ` (${zacTaxPaidCount * 20} paid)` : ""}</span>
           </div>
         </div>
 
@@ -1276,8 +1304,27 @@
         const who = state.activeUser === "zac" ? "zac" : "sam";
         ffTag.textContent = who === "zac" ? "Zac (ZL)" : "Sammy C";
         ffInput.value = day[who]?.freeform || "";
+
+        const taxPending = document.getElementById("zlTaxPendingBar");
+        const taxPaid = document.getElementById("zlTaxPaidBadge");
+        if (taxPending && taxPaid) {
+          const hasZacFF = !!(day.zac && day.zac.freeform && day.zac.freeform.trim());
+          const isPaid = !!(day.zac && day.zac.taxPaid);
+          if (who === "zac" && hasZacFF && !isPaid) {
+            taxPending.classList.remove("hidden");
+            taxPaid.classList.add("hidden");
+          } else if (who === "zac" && hasZacFF && isPaid) {
+            taxPending.classList.add("hidden");
+            taxPaid.classList.remove("hidden");
+          } else {
+            taxPending.classList.add("hidden");
+            taxPaid.classList.add("hidden");
+          }
+        }
       }
     }
+
+    const REACTION_EMOJIS = ["🔥", "😂", "💪", "🍺", "👍"];
 
     function renderFeed() {
       const chips = document.getElementById("quickChips");
@@ -1289,15 +1336,45 @@
       });
 
       const list = document.getElementById("feedList");
-      list.innerHTML = state.feed.slice().reverse().map(m => `
-        <div class="bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2">
-          <div class="flex items-center justify-between text-[10px] text-slate-400">
-            <span class="font-bold text-amber-300">${m.user}</span>
-            <span>${m.ts}</span>
+      const activeWho = state.activeUser === "zac" ? "zac" : "sam";
+      list.innerHTML = state.feed.map((m, origIdx) => ({ m, origIdx })).reverse().map(({ m, origIdx }) => {
+        const reacts = m.reactions || {};
+        const btns = REACTION_EMOJIS.map(emoji => {
+          const usersObj = reacts[emoji] || {};
+          const count = Object.values(usersObj).filter(Boolean).length;
+          const mine = !!usersObj[activeWho];
+          return `<button type="button" data-react-idx="${origIdx}" data-react-emoji="${emoji}" class="text-[11px] px-1.5 py-0.5 rounded-full border transition ${mine ? "bg-amber-400/25 border-amber-400/60 text-amber-200 font-bold" : "bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800"}">${emoji}${count > 0 ? ` <span class="text-[10px]">${count}</span>` : ""}</button>`;
+        }).join("");
+
+        return `
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 space-y-1.5">
+            <div>
+              <div class="flex items-center justify-between text-[10px] text-slate-400">
+                <span class="font-bold text-amber-300">${m.user}</span>
+                <span>${m.ts}</span>
+              </div>
+              <div class="text-xs text-slate-200 mt-0.5">${m.text}</div>
+            </div>
+            <div class="flex flex-wrap gap-1 pt-0.5">${btns}</div>
           </div>
-          <div class="text-xs text-slate-200 mt-0.5">${m.text}</div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
+
+      list.querySelectorAll("button[data-react-idx]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = parseInt(btn.dataset.reactIdx, 10);
+          const emoji = btn.dataset.reactEmoji;
+          const msg = state.feed[idx];
+          if (!msg) return;
+          if (!msg.reactions) msg.reactions = {};
+          if (!msg.reactions[emoji]) msg.reactions[emoji] = {};
+          const who = state.activeUser === "zac" ? "zac" : "sam";
+          msg.reactions[emoji][who] = !msg.reactions[emoji][who];
+          if (!msg.reactions[emoji][who]) delete msg.reactions[emoji][who];
+          saveState();
+          renderFeed();
+        });
+      });
     }
 
     function pushFeed(user, text) {
@@ -1607,36 +1684,48 @@
       });
     }
 
+    function triggerZLTaxCelebration() {
+      document.getElementById("zlRoastModal")?.classList.add("hidden");
+      const day = getDayObj(state.selectedDate);
+      day.zac.taxPaid = true;
+      saveState();
+      renderAll();
+
+      const isFireworks = Math.random() < 0.5;
+      const celModal = document.getElementById("zlCelebrationModal");
+      const celEmoji = document.getElementById("zlCelEmoji");
+      const celTitle = document.getElementById("zlCelTitle");
+      const celMsg = document.getElementById("zlCelMsg");
+      const celBadge = document.getElementById("zlCelBadge");
+      if (celModal && celEmoji && celTitle && celMsg && celBadge) {
+        if (isFireworks) {
+          celEmoji.textContent = "🎆✨🎇";
+          celTitle.textContent = "FIREWORKS FOR ZL!";
+          celTitle.className = "text-xl font-black text-amber-400";
+          celMsg.textContent = "Respect! You actually knocked out the 20 push-up tax. Sammy C approves.";
+          celBadge.textContent = "20/20 Push-up Tax Paid 🔥";
+          celBadge.className = "inline-block bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full";
+        } else {
+          celEmoji.textContent = "🫂❤️";
+          celTitle.textContent = "BIG HUG FOR ZL!";
+          celTitle.className = "text-xl font-black text-emerald-400";
+          celMsg.textContent = "Bring it in, big guy. 20 extra push-ups logged — proud of you.";
+          celBadge.textContent = "Teamwork Hug Unlocked 🤗";
+          celBadge.className = "inline-block bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full";
+        }
+        celModal.classList.remove("hidden");
+        pushFeed("Zac", isFireworks ? "Paid the 20 push-up tax! Earned the fireworks screen 🎆" : "Paid the 20 push-up tax! Earned a big hug 🫂");
+      }
+    }
+
     const zlDidTaxBtn = document.getElementById("zlDidTaxBtn");
     if (zlDidTaxBtn) {
-      zlDidTaxBtn.addEventListener("click", () => {
-        document.getElementById("zlRoastModal")?.classList.add("hidden");
-        const isFireworks = Math.random() < 0.5;
-        const celModal = document.getElementById("zlCelebrationModal");
-        const celEmoji = document.getElementById("zlCelEmoji");
-        const celTitle = document.getElementById("zlCelTitle");
-        const celMsg = document.getElementById("zlCelMsg");
-        const celBadge = document.getElementById("zlCelBadge");
-        if (celModal && celEmoji && celTitle && celMsg && celBadge) {
-          if (isFireworks) {
-            celEmoji.textContent = "🎆✨🎇";
-            celTitle.textContent = "FIREWORKS FOR ZL!";
-            celTitle.className = "text-xl font-black text-amber-400";
-            celMsg.textContent = "Respect! You actually knocked out the 20 push-up tax. Sammy C approves.";
-            celBadge.textContent = "20/20 Push-up Tax Paid 🔥";
-            celBadge.className = "inline-block bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full";
-          } else {
-            celEmoji.textContent = "🫂❤️";
-            celTitle.textContent = "BIG HUG FOR ZL!";
-            celTitle.className = "text-xl font-black text-emerald-400";
-            celMsg.textContent = "Bring it in, big guy. 20 extra push-ups logged — proud of you.";
-            celBadge.textContent = "Teamwork Hug Unlocked 🤗";
-            celBadge.className = "inline-block bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full";
-          }
-          celModal.classList.remove("hidden");
-          pushFeed("Zac", isFireworks ? "Paid the 20 push-up tax! Earned the fireworks screen 🎆" : "Paid the 20 push-up tax! Earned a big hug 🫂");
-        }
-      });
+      zlDidTaxBtn.addEventListener("click", triggerZLTaxCelebration);
+    }
+
+    const zlDidTaxInlineBtn = document.getElementById("zlDidTaxInlineBtn");
+    if (zlDidTaxInlineBtn) {
+      zlDidTaxInlineBtn.addEventListener("click", triggerZLTaxCelebration);
     }
 
     const closeZlCelBtn = document.getElementById("closeZlCelBtn");
