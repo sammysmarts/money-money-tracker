@@ -73,7 +73,7 @@
       <div class="flex items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-black tracking-wide text-fuchsia-400 uppercase">Monthly Reveal Board</h2>
-          <p class="text-[11px] text-slate-400">1 tile per day of the month • Uncovers fully by month end</p>
+          <p class="text-[11px] text-slate-400">Teamwork rule: BOTH Sam &amp; Zac must complete a day to peel 1 tile</p>
         </div>
         <div id="peelCounter" class="text-xs font-black text-amber-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg shrink-0">0 / 31</div>
       </div>
@@ -239,9 +239,15 @@
 
     <!-- Trash Talk Feed -->
     <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-black text-amber-400">Trash-Talk & Hype Feed</h2>
-        <span id="syncStatus" class="text-[10px] font-bold text-slate-400">Local Sync</span>
+        <span id="cloud-sync-status" class="text-[10px] font-bold text-slate-400">Local Only</span>
+      </div>
+
+      <!-- Firebase Cloud Sync Bar -->
+      <div class="flex gap-2 bg-slate-950/70 border border-slate-800 rounded-xl p-2">
+        <input id="input-sync-code" type="text" placeholder="Sync code (e.g. sam-zac-50)" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400" />
+        <button id="btn-sync-now" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-bold text-xs px-3 py-1.5 rounded-lg shrink-0 transition">Sync</button>
       </div>
 
       <div class="flex flex-wrap gap-1.5" id="quickChips"></div>
@@ -257,8 +263,133 @@
   </div>
 
   <script>
-    // Optional: Paste Firebase config here when ready for cross-device live sync.
-    const FIREBASE_CONFIG = null;
+    // ==================== FIREBASE CLOUD SYNC ====================
+    // Uses your existing Realtime Database REST API on a separate path (/sync/{code}/money_money_v5.json)
+    const FIREBASE_DB_URL = "https://sammysmarts-default-rtdb.firebaseio.com";
+    const SYNC_CODE_KEY = "money_money_sync_code";
+    const DEFAULT_SYNC_CODE = "sam-zac-50";
+    let cloudPushTimer = null;
+
+    function getSyncCode() {
+      try {
+        const urlCode = new URLSearchParams(window.location.search).get("sync");
+        if (urlCode) {
+          const cleanUrl = urlCode.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+          if (cleanUrl) {
+            localStorage.setItem(SYNC_CODE_KEY, cleanUrl);
+            return cleanUrl;
+          }
+        }
+        const raw = (localStorage.getItem(SYNC_CODE_KEY) || DEFAULT_SYNC_CODE).trim().toLowerCase();
+        return raw.replace(/[^a-z0-9_-]/g, "");
+      } catch (e) { return DEFAULT_SYNC_CODE; }
+    }
+
+    function setSyncStatus(msg, colorCls) {
+      const el = document.getElementById("cloud-sync-status");
+      if (el) {
+        el.textContent = msg;
+        el.className = "text-[10px] font-bold " + (colorCls || "text-slate-400");
+      }
+    }
+
+    function mergeMoneyState(localSt, remoteSt) {
+      if (!remoteSt || typeof remoteSt !== "object") return localSt;
+
+      // Merge days: combine sam & zac checks/done flags from both devices
+      const mergedDays = Object.assign({}, remoteSt.days || {});
+      Object.keys(localSt.days || {}).forEach(dateKey => {
+        const l = localSt.days[dateKey];
+        const r = mergedDays[dateKey];
+        if (!r) {
+          mergedDays[dateKey] = l;
+          return;
+        }
+        mergedDays[dateKey] = {
+          sam: {
+            done: !!(l.sam?.done || r.sam?.done),
+            checks: Object.assign({}, r.sam?.checks || {}, l.sam?.checks || {}),
+            reps: Math.max(l.sam?.reps || 0, r.sam?.reps || 0)
+          },
+          zac: {
+            done: !!(l.zac?.done || r.zac?.done),
+            mode: l.zac?.mode || r.zac?.mode || "gym",
+            checks: Object.assign({}, r.zac?.checks || {}, l.zac?.checks || {}),
+            notes: l.zac?.notes || r.zac?.notes || ""
+          }
+        };
+      });
+
+      // Merge feed: deduplicate by user+text+ts and keep latest 50
+      const seen = new Set();
+      const combinedFeed = [];
+      [...(remoteSt.feed || []), ...(localSt.feed || [])].forEach(item => {
+        if (!item || !item.text) return;
+        const k = `${item.user}|${item.text}|${item.ts}`;
+        if (!seen.has(k)) {
+          seen.add(k);
+          combinedFeed.push(item);
+        }
+      });
+
+      return {
+        activeUser: localSt.activeUser || "sam",
+        selectedDate: getTodayStr(),
+        days: mergedDays,
+        samPR: Math.max(localSt.samPR || 0, remoteSt.samPR || 0),
+        feed: combinedFeed.slice(-50)
+      };
+    }
+
+    async function pushCloudState() {
+      const code = getSyncCode();
+      if (!code) { setSyncStatus("Local Only", "text-slate-400"); return; }
+      try {
+        setSyncStatus("Syncing...", "text-amber-400");
+        const res = await fetch(`${FIREBASE_DB_URL}/sync/${code}/${STORAGE_KEY}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        setSyncStatus("Synced (" + code + ")", "text-emerald-400");
+      } catch (e) {
+        setSyncStatus("Offline / Retry", "text-rose-400");
+      }
+    }
+
+    function scheduleCloudPush() {
+      if (cloudPushTimer) clearTimeout(cloudPushTimer);
+      cloudPushTimer = setTimeout(pushCloudState, 700);
+    }
+
+    async function pullAndMergeCloudState() {
+      const code = getSyncCode();
+      if (!code) { setSyncStatus("Local Only", "text-slate-400"); return; }
+      try {
+        setSyncStatus("Syncing...", "text-amber-400");
+        const res = await fetch(`${FIREBASE_DB_URL}/sync/${code}/${STORAGE_KEY}.json`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const remote = await res.json();
+        if (remote) {
+          const merged = mergeMoneyState(state, remote);
+          const localStr = JSON.stringify(state);
+          const mergedStr = JSON.stringify(merged);
+          state = merged;
+          try { localStorage.setItem(STORAGE_KEY, mergedStr); } catch (e) {}
+          if (mergedStr !== JSON.stringify(remote)) {
+            await pushCloudState();
+          } else {
+            setSyncStatus("Synced (" + code + ")", "text-emerald-400");
+          }
+          if (localStr !== mergedStr) renderAll();
+        } else {
+          await pushCloudState();
+        }
+      } catch (e) {
+        setSyncStatus("Offline / Local only", "text-rose-400");
+      }
+    }
 
     // Place your lowercase image files inside an `images/` folder right next to index.html.
     const MONTHLY_IMAGES = [
@@ -345,8 +476,7 @@
       let total = 0;
       for (const key in state.days) {
         if (!key.startsWith(prefix)) continue;
-        if (state.days[key].sam?.done) total++;
-        if (state.days[key].zac?.done) total++;
+        if (state.days[key].sam?.done && state.days[key].zac?.done) total++;
       }
       return total;
     }
@@ -395,6 +525,7 @@
       } catch (e) {
         console.warn("Storage save failed:", e);
       }
+      scheduleCloudPush();
     }
 
     let state = loadState();
@@ -676,7 +807,20 @@
           zacDodgeCount = 0;
           document.getElementById("toggleZacDoneBtn").style.transform = "";
           saveState();
-          renderAll();
+          const syncInp = document.getElementById("input-sync-code");
+    if (syncInp) syncInp.value = getSyncCode();
+    const syncBtn = document.getElementById("btn-sync-now");
+    if (syncBtn) {
+      syncBtn.addEventListener("click", () => {
+        const val = (syncInp ? syncInp.value : "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        try { localStorage.setItem(SYNC_CODE_KEY, val); } catch (e) {}
+        if (syncInp) syncInp.value = val;
+        pullAndMergeCloudState();
+      });
+    }
+
+    renderAll();
+    pullAndMergeCloudState();
         });
       });
       document.getElementById("selectedDateLabel").textContent = state.selectedDate;
@@ -815,12 +959,38 @@
     document.getElementById("switchSam").addEventListener("click", () => {
       state.activeUser = "sam";
       saveState();
-      renderAll();
+      const syncInp = document.getElementById("input-sync-code");
+    if (syncInp) syncInp.value = getSyncCode();
+    const syncBtn = document.getElementById("btn-sync-now");
+    if (syncBtn) {
+      syncBtn.addEventListener("click", () => {
+        const val = (syncInp ? syncInp.value : "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        try { localStorage.setItem(SYNC_CODE_KEY, val); } catch (e) {}
+        if (syncInp) syncInp.value = val;
+        pullAndMergeCloudState();
+      });
+    }
+
+    renderAll();
+    pullAndMergeCloudState();
     });
     document.getElementById("switchZac").addEventListener("click", () => {
       state.activeUser = "zac";
       saveState();
-      renderAll();
+      const syncInp = document.getElementById("input-sync-code");
+    if (syncInp) syncInp.value = getSyncCode();
+    const syncBtn = document.getElementById("btn-sync-now");
+    if (syncBtn) {
+      syncBtn.addEventListener("click", () => {
+        const val = (syncInp ? syncInp.value : "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        try { localStorage.setItem(SYNC_CODE_KEY, val); } catch (e) {}
+        if (syncInp) syncInp.value = val;
+        pullAndMergeCloudState();
+      });
+    }
+
+    renderAll();
+    pullAndMergeCloudState();
     });
 
     document.getElementById("saveSamRepsBtn").addEventListener("click", () => {
@@ -837,8 +1007,21 @@
       const day = getDayObj(state.selectedDate);
       day.sam.done = !day.sam.done;
       saveState();
-      renderAll();
-      if (day.sam.done) pushFeed("Sam", `Completed ${state.selectedDate} (6+ mi run + calisthenics) — peeled a tile! ✅`);
+      const syncInp = document.getElementById("input-sync-code");
+    if (syncInp) syncInp.value = getSyncCode();
+    const syncBtn = document.getElementById("btn-sync-now");
+    if (syncBtn) {
+      syncBtn.addEventListener("click", () => {
+        const val = (syncInp ? syncInp.value : "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        try { localStorage.setItem(SYNC_CODE_KEY, val); } catch (e) {}
+        if (syncInp) syncInp.value = val;
+        pullAndMergeCloudState();
+      });
+    }
+
+    renderAll();
+    pullAndMergeCloudState();
+      if (day.sam.done) pushFeed("Sam", day.zac.done ? `Completed ${state.selectedDate} — both done, peeled a tile! ✅` : `Completed ${state.selectedDate} (6+ mi run + calisthenics) — waiting on Zac to peel today\'s tile! ⏳`);
     });
 
     document.getElementById("zacModeGym").addEventListener("click", () => {
@@ -879,10 +1062,23 @@
       btn.style.transform = "";
       day.zac.done = !day.zac.done;
       saveState();
-      renderAll();
+      const syncInp = document.getElementById("input-sync-code");
+    if (syncInp) syncInp.value = getSyncCode();
+    const syncBtn = document.getElementById("btn-sync-now");
+    if (syncBtn) {
+      syncBtn.addEventListener("click", () => {
+        const val = (syncInp ? syncInp.value : "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        try { localStorage.setItem(SYNC_CODE_KEY, val); } catch (e) {}
+        if (syncInp) syncInp.value = val;
+        pullAndMergeCloudState();
+      });
+    }
+
+    renderAll();
+    pullAndMergeCloudState();
       if (day.zac.done) {
         const extra = isPrimeDay(state.selectedDate) ? " (survived the prime day dodge 😂)" : "";
-        pushFeed("Zac", `Completed ${state.selectedDate} PPL (${day.zac.mode.toUpperCase()})${extra} — peeled a tile! ✅`);
+        pushFeed("Zac", day.sam.done ? `Completed ${state.selectedDate} PPL (${day.zac.mode.toUpperCase()})${extra} — both done, peeled a tile! ✅` : `Completed ${state.selectedDate} PPL (${day.zac.mode.toUpperCase()})${extra} — waiting on Sam to peel today\'s tile! ⏳`);
       }
     });
 
@@ -929,7 +1125,20 @@
       updatePlankDisplay();
     });
 
+    const syncInp = document.getElementById("input-sync-code");
+    if (syncInp) syncInp.value = getSyncCode();
+    const syncBtn = document.getElementById("btn-sync-now");
+    if (syncBtn) {
+      syncBtn.addEventListener("click", () => {
+        const val = (syncInp ? syncInp.value : "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        try { localStorage.setItem(SYNC_CODE_KEY, val); } catch (e) {}
+        if (syncInp) syncInp.value = val;
+        pullAndMergeCloudState();
+      });
+    }
+
     renderAll();
+    pullAndMergeCloudState();
   </script>
 </body>
 </html>
