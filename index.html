@@ -38,7 +38,7 @@
           <div class="flex items-center gap-2">
             <span class="text-xl font-black tracking-tight text-amber-400">$50 MONEY MONEY</span>
           </div>
-          <p class="text-xs text-slate-400 mt-0.5">Sam Cincotta vs. Zac Line • Streak on the line</p>
+          <p class="text-xs text-slate-400 mt-0.5">Sammy C vs. Zac Line • Streak on the line</p>
         </div>
         <button id="vaultToggleBtn" class="shrink-0 text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 px-3 py-1.5 rounded-xl transition">
           Vault (365d)
@@ -64,7 +64,7 @@
       <!-- Daily 6+ Miles Baseline Callout for ZL -->
       <div class="mt-3 text-[11px] bg-amber-500/10 border border-amber-500/30 text-amber-200 rounded-xl px-3 py-2 flex items-center gap-2">
         <span class="font-bold shrink-0">ZL Note:</span>
-        <span>All of Sam's calisthenics below are <strong class="text-white">in addition to his mandatory 6+ miles/day</strong> running streak.</span>
+        <span>All of Sammy C's calisthenics below are <strong class="text-white">in addition to his mandatory 6+ miles/day</strong> running streak.</span>
       </div>
     </header>
 
@@ -73,7 +73,7 @@
       <div class="flex items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-black tracking-wide text-fuchsia-400 uppercase">Monthly Reveal Board</h2>
-          <p class="text-[11px] text-slate-400">Teamwork rule: BOTH Sam &amp; Zac must complete a day to peel 1 tile</p>
+          <p class="text-[11px] text-slate-400">Teamwork rule: BOTH Sammy C &amp; Zac must complete a day to peel 1 tile</p>
         </div>
         <div id="peelCounter" class="text-xs font-black text-amber-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg shrink-0">0 / 31</div>
       </div>
@@ -114,7 +114,7 @@
         <div class="flex items-center gap-2 min-w-0">
           <div id="samBadgeContainer" class="shrink-0"></div>
           <div class="min-w-0">
-            <div class="text-sm font-black truncate">Sam</div>
+            <div class="text-sm font-black truncate">Sammy C</div>
             <div class="text-[10px] text-emerald-400 font-bold">+6 mi/day</div>
           </div>
         </div>
@@ -165,7 +165,7 @@
     <section class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-3">
       <div class="flex items-center justify-between gap-2">
         <div class="inline-flex bg-slate-950 p-1 rounded-xl border border-slate-800">
-          <button id="switchSam" class="px-3 py-1 rounded-lg text-xs font-bold transition bg-emerald-500 text-slate-950">I'm Sam</button>
+          <button id="switchSam" class="px-3 py-1 rounded-lg text-xs font-bold transition bg-emerald-500 text-slate-950">I'm Sammy C</button>
           <button id="switchZac" class="px-3 py-1 rounded-lg text-xs font-bold transition text-slate-400">I'm Zac (ZL)</button>
         </div>
         <div id="selectedDateLabel" class="text-xs font-bold text-slate-300"></div>
@@ -179,7 +179,7 @@
     <section id="samWorkoutCard" class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <h2 class="text-base font-black text-emerald-400">Sam's Push-up & Calisthenics</h2>
+          <h2 class="text-base font-black text-emerald-400">Sammy C's Push-up & Calisthenics</h2>
           <p class="text-[11px] text-slate-400">Science-based daily rotation • Low fatigue • Goal: 100 push-ups by Feb 20</p>
         </div>
         <span id="samDoneBadge" class="text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-slate-800 text-slate-400 shrink-0">Pending</span>
@@ -225,7 +225,7 @@
       </div>
 
       <button id="toggleSamDoneBtn" class="w-full py-2.5 rounded-xl font-black text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">
-        Mark Sam's Day Complete
+        Mark Sammy C's Day Complete
       </button>
     </section>
 
@@ -429,18 +429,18 @@
     // Optional: List tile numbers (1–31) to save for the VERY END of each month.
     // Open the app with ?preview=1 to tap tiles and copy this block automatically!
     const LAST_TILES_BY_MONTH = {
-      1: [],
-      2: [],
-      3: [],
-      4: [],
-      5: [],
-      6: [],
-      7: [],
-      8: [],
-      9: [],
-      10: [],
+      1: [27, 28, 29, 30, 20, 21],
+      2: [26],
+      3: [12, 20, 21, 13],
+      4: [27, 28, 29, 30],
+      5: [11, 19, 20, 21, 13, 12],
+      6: [27, 28, 29],
+      7: [27, 28, 29, 30],
+      8: [13, 21, 22, 14],
+      9: [18, 26, 27, 19, 20, 28],
+      10: [30, 22, 14, 15, 23, 31],
       11: [],
-      12: []
+      12: [18, 26, 27, 19]
     };
 
     function makeCanSVG(bg, stripe, label, textCol = "#ffffff") {
@@ -860,7 +860,7 @@
       document.getElementById("zacNextBar").style.width = `${zTier.pct}%`;
 
       const leaderEl = document.getElementById("leaderLabel");
-      if (sStreak > zStreak) leaderEl.textContent = "Sam";
+      if (sStreak > zStreak) leaderEl.textContent = "Sammy C";
       else if (zStreak > sStreak) leaderEl.textContent = "Zac";
       else leaderEl.textContent = "Tied";
 
@@ -964,7 +964,7 @@
       document.getElementById("samDoneBadge").className = day.sam.done
         ? "text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 shrink-0"
         : "text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-slate-800 text-slate-400 shrink-0";
-      document.getElementById("toggleSamDoneBtn").textContent = day.sam.done ? "Completed ✓ (Undo)" : "Mark Sam's Day Complete";
+      document.getElementById("toggleSamDoneBtn").textContent = day.sam.done ? "Completed ✓ (Undo)" : "Mark Sammy C's Day Complete";
 
       const mode = day.zac.mode || "gym";
       document.getElementById("zacModeTag").textContent = `PPL • ${mode.toUpperCase()}`;
@@ -1007,7 +1007,7 @@
         `<button class="text-[11px] bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 px-2.5 py-1 rounded-full transition" data-chip="${c}">${c}</button>`
       ).join("");
       chips.querySelectorAll("button").forEach(btn => {
-        btn.addEventListener("click", () => pushFeed(state.activeUser === "sam" ? "Sam" : "Zac", btn.dataset.chip));
+        btn.addEventListener("click", () => pushFeed(state.activeUser === "sam" ? "Sammy C" : "Zac", btn.dataset.chip));
       });
 
       const list = document.getElementById("feedList");
@@ -1104,7 +1104,7 @@
       if (val > (state.samPR || 0)) state.samPR = val;
       saveState();
       renderWorkouts();
-      pushFeed("Sam", `Logged ${val} push-up reps (PR: ${state.samPR}/100) 💪`);
+      pushFeed("Sammy C", `Logged ${val} push-up reps (PR: ${state.samPR}/100) 💪`);
     });
 
     document.getElementById("toggleSamDoneBtn").addEventListener("click", () => {
@@ -1125,7 +1125,7 @@
 
     renderAll();
     pullAndMergeCloudState();
-      if (day.sam.done) pushFeed("Sam", day.zac.done ? `Completed ${state.selectedDate} — both done, peeled a tile! ✅` : `Completed ${state.selectedDate} (6+ mi run + calisthenics) — waiting on Zac to peel today\'s tile! ⏳`);
+      if (day.sam.done) pushFeed("Sammy C", day.zac.done ? `Completed ${state.selectedDate} — both done, peeled a tile! ✅` : `Completed ${state.selectedDate} (6+ mi run + calisthenics) — waiting on Zac to peel today\'s tile! ⏳`);
     });
 
     document.getElementById("zacModeGym").addEventListener("click", () => {
@@ -1182,13 +1182,13 @@
     pullAndMergeCloudState();
       if (day.zac.done) {
         const extra = isPrimeDay(state.selectedDate) ? " (survived the prime day dodge 😂)" : "";
-        pushFeed("Zac", day.sam.done ? `Completed ${state.selectedDate} PPL (${day.zac.mode.toUpperCase()})${extra} — both done, peeled a tile! ✅` : `Completed ${state.selectedDate} PPL (${day.zac.mode.toUpperCase()})${extra} — waiting on Sam to peel today\'s tile! ⏳`);
+        pushFeed("Zac", day.sam.done ? `Completed ${state.selectedDate} PPL (${day.zac.mode.toUpperCase()})${extra} — both done, peeled a tile! ✅` : `Completed ${state.selectedDate} PPL (${day.zac.mode.toUpperCase()})${extra} — waiting on Sammy C to peel today\'s tile! ⏳`);
       }
     });
 
     document.getElementById("sendChatBtn").addEventListener("click", () => {
       const inp = document.getElementById("chatInput");
-      pushFeed(state.activeUser === "sam" ? "Sam" : "Zac", inp.value);
+      pushFeed(state.activeUser === "sam" ? "Sammy C" : "Zac", inp.value);
       inp.value = "";
     });
 
@@ -1216,7 +1216,7 @@
             clearInterval(plankInterval);
             plankInterval = null;
             btn.textContent = "Done!";
-            pushFeed("Sam", "Hit a full 3:00 APFT plank hold! 🔥");
+            pushFeed("Sammy C", "Hit a full 3:00 APFT plank hold! 🔥");
           }
         }, 1000);
       }
