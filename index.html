@@ -79,6 +79,25 @@
       </div>
 
       <!-- Hidden Reveal Canvas + Overlay Grid -->
+      <!-- Preview / Tile-Picker Controls (only visible when ?preview=1 is in URL) -->
+      <div id="previewControls" class="hidden bg-slate-950/90 border border-amber-400/40 rounded-xl p-2.5 space-y-2">
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <span class="font-bold text-amber-300">Tile-Picker Mode</span>
+          <select id="previewMonthSelect" class="bg-slate-900 border border-slate-700 text-white rounded-lg px-2 py-1 text-[11px]">
+            <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+            <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+            <option value="7">July</option><option value="8">August</option><option value="9">September</option>
+            <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+          </select>
+        </div>
+        <p class="text-[10px] text-slate-400">Tap the tiles you want saved for LAST. Selected tiles glow amber.</p>
+        <div class="flex gap-2">
+          <button id="previewClearBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold px-2.5 py-1 rounded-lg">Clear Month</button>
+          <button id="previewCopyBtn" class="flex-1 bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10px] font-black px-2.5 py-1 rounded-lg">Copy All 12 Months Block</button>
+        </div>
+        <textarea id="previewOutput" readonly class="hidden w-full h-24 bg-slate-900 border border-slate-700 rounded-lg p-2 text-[10px] font-mono text-emerald-300"></textarea>
+      </div>
+
       <div class="relative rounded-xl overflow-hidden border-2 border-fuchsia-500/50 bg-slate-950 h-56 flex items-center justify-center">
         <!-- Dynamic Monthly Image (rendered by JS from images/jan.jpg ... dec.jpg) -->
         <div id="monthlyThemeBg" class="relative w-full h-full flex items-center justify-center overflow-hidden"></div>
@@ -407,6 +426,23 @@
       "images/december.jpg"
     ];
 
+    // Optional: List tile numbers (1–31) to save for the VERY END of each month.
+    // Open the app with ?preview=1 to tap tiles and copy this block automatically!
+    const LAST_TILES_BY_MONTH = {
+      1: [],
+      2: [],
+      3: [],
+      4: [],
+      5: [],
+      6: [],
+      7: [],
+      8: [],
+      9: [],
+      10: [],
+      11: [],
+      12: []
+    };
+
     function makeCanSVG(bg, stripe, label, textCol = "#ffffff") {
       return `<svg class="badge-svg" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
         <rect x="16" y="8" width="32" height="48" rx="6" fill="${bg}" stroke="#e2e8f0" stroke-width="2"/>
@@ -459,16 +495,37 @@
       { min: 365, name: "365d Full Year Legend",  color: "#facc15", svg: makeIconSVG("#422006", "🏆", "#fde047") }
     ];
 
-    function getDailyTileOrder(dateStr, tileCount) {
-      const seedParts = dateStr.split("-").map(n => parseInt(n, 10));
-      let seed = seedParts[0] * 10000 + seedParts[1] * 100; // consistent monthly shuffle
-      const arr = Array.from({ length: tileCount }, (_, i) => i);
-      for (let i = arr.length - 1; i > 0; i--) {
-        seed = (seed * 1664525 + 1013904223) % 4294967296;
-        const j = seed % (i + 1);
-        [arr[i], arr[j]] = [arr[j], arr[i]];
+    // Perimeter-to-center ("spiral inward") peel order: outer border tiles first, center tiles last
+    function getSpiralInwardOrder(tileCount, cols, rows) {
+      const order = [];
+      let top = 0, bottom = rows - 1, left = 0, right = cols - 1;
+      while (top <= bottom && left <= right) {
+        for (let c = left; c <= right; c++) {
+          const idx = top * cols + c;
+          if (idx < tileCount) order.push(idx);
+        }
+        top++;
+        for (let r = top; r <= bottom; r++) {
+          const idx = r * cols + right;
+          if (idx < tileCount) order.push(idx);
+        }
+        right--;
+        if (top <= bottom) {
+          for (let c = right; c >= left; c--) {
+            const idx = bottom * cols + c;
+            if (idx < tileCount) order.push(idx);
+          }
+          bottom--;
+        }
+        if (left <= right) {
+          for (let r = bottom; r >= top; r--) {
+            const idx = r * cols + left;
+            if (idx < tileCount) order.push(idx);
+          }
+          left++;
+        }
       }
-      return arr;
+      return order;
     }
 
     function calcMonthWins(year, month1Based) {
@@ -702,9 +759,28 @@
       document.getElementById("countdownDays").textContent = `${diff}d`;
     }
 
+    const IS_PREVIEW = new URLSearchParams(window.location.search).get("preview") === "1";
+    const previewSelections = {};
+    for (let m = 1; m <= 12; m++) {
+      previewSelections[m] = [...(LAST_TILES_BY_MONTH[m] || [])];
+    }
+    let previewMonth = parseInt(getTodayStr().split("-")[1], 10);
+
+    function getFinalTileOrder(monthNum, tileCount, cols, rows) {
+      const base = getSpiralInwardOrder(tileCount, cols, rows);
+      const savedLast = (LAST_TILES_BY_MONTH[monthNum] || [])
+        .map(n => n - 1)
+        .filter(idx => idx >= 0 && idx < tileCount);
+      if (!savedLast.length) return base;
+      const savedSet = new Set(savedLast);
+      return [...base.filter(idx => !savedSet.has(idx)), ...savedLast];
+    }
+
     function renderPeelBoard() {
       const dateParts = state.selectedDate.split("-");
-      const monthIdx = Math.max(0, Math.min(11, parseInt(dateParts[1], 10) - 1));
+      const yearNum = parseInt(dateParts[0], 10);
+      const monthNum = IS_PREVIEW ? previewMonth : parseInt(dateParts[1], 10);
+      const monthIdx = Math.max(0, Math.min(11, monthNum - 1));
       const imgSrc = MONTHLY_IMAGES[monthIdx];
 
       const bgEl = document.getElementById("monthlyThemeBg");
@@ -717,20 +793,48 @@
         />
       `;
 
-      const yearNum = parseInt(dateParts[0], 10);
-      const monthNum = parseInt(dateParts[1], 10);
       const daysInMonth = new Date(yearNum, monthNum, 0).getDate(); // 28, 29, 30, or 31
       const cols = daysInMonth <= 28 ? 7 : 8; // 7x4 for Feb (28), 8x4 for 29-31
       const rows = Math.ceil(daysInMonth / cols);
 
+      const grid = document.getElementById("peelGrid");
+      grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+
+      const previewBox = document.getElementById("previewControls");
+      if (IS_PREVIEW) {
+        previewBox.classList.remove("hidden");
+        document.getElementById("previewMonthSelect").value = String(monthNum);
+        const sel = previewSelections[monthNum] || [];
+        document.getElementById("peelCounter").textContent = `${sel.length} saved last`;
+
+        grid.innerHTML = Array.from({ length: daysInMonth }, (_, idx) => {
+          const num = idx + 1;
+          const isLast = sel.includes(num);
+          return `<button type="button" data-tile-num="${num}" class="${isLast ? "bg-amber-400/50 border-amber-300 text-slate-950" : "bg-slate-900/35 border-white/40 text-white"} border flex items-center justify-center text-[11px] font-black drop-shadow cursor-pointer">
+            ${num}
+          </button>`;
+        }).join("");
+
+        grid.querySelectorAll("button[data-tile-num]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const n = parseInt(btn.dataset.tileNum, 10);
+            const list = previewSelections[monthNum];
+            const i = list.indexOf(n);
+            if (i >= 0) list.splice(i, 1);
+            else list.push(n);
+            renderPeelBoard();
+          });
+        });
+        return;
+      }
+
+      previewBox.classList.add("hidden");
       const monthWins = calcMonthWins(yearNum, monthNum);
       const peeled = Math.min(daysInMonth, monthWins);
       document.getElementById("peelCounter").textContent = `${peeled} / ${daysInMonth}`;
 
-      const tileOrder = getDailyTileOrder(state.selectedDate, daysInMonth);
-      const grid = document.getElementById("peelGrid");
-      grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-      grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+      const tileOrder = getFinalTileOrder(monthNum, daysInMonth, cols, rows);
       grid.innerHTML = Array.from({ length: daysInMonth }, (_, idx) => {
         const isPeeled = tileOrder.indexOf(idx) < peeled;
         return `<div class="peel-tile ${isPeeled ? "peeled" : ""} bg-slate-900 border border-fuchsia-400/30 flex items-center justify-center text-[10px] font-black text-fuchsia-300/70">
@@ -1124,6 +1228,42 @@
       document.getElementById("plankStartBtn").textContent = "Start";
       updatePlankDisplay();
     });
+
+    // Wire up Tile-Picker Preview Mode controls
+    const pmSel = document.getElementById("previewMonthSelect");
+    if (pmSel) {
+      pmSel.addEventListener("change", () => {
+        previewMonth = parseInt(pmSel.value, 10);
+        renderPeelBoard();
+      });
+    }
+    const pClear = document.getElementById("previewClearBtn");
+    if (pClear) {
+      pClear.addEventListener("click", () => {
+        previewSelections[previewMonth] = [];
+        renderPeelBoard();
+      });
+    }
+    const pCopy = document.getElementById("previewCopyBtn");
+    if (pCopy) {
+      pCopy.addEventListener("click", async () => {
+        const lines = ["    const LAST_TILES_BY_MONTH = {"];
+        for (let m = 1; m <= 12; m++) {
+          const comma = m < 12 ? "," : "";
+          lines.push(`      ${m}: [${(previewSelections[m] || []).join(", ")}]${comma}`);
+        }
+        lines.push("    };");
+        const block = lines.join("\n");
+        const out = document.getElementById("previewOutput");
+        out.value = block;
+        out.classList.remove("hidden");
+        try {
+          await navigator.clipboard.writeText(block);
+          pCopy.textContent = "Copied! Paste into index.html";
+          setTimeout(() => pCopy.textContent = "Copy All 12 Months Block", 2000);
+        } catch (e) {}
+      });
+    }
 
     const syncInp = document.getElementById("input-sync-code");
     if (syncInp) syncInp.value = getSyncCode();
