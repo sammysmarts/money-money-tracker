@@ -296,8 +296,28 @@
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-bold text-emerald-300">
           ✅ Your day still counted — now drop and knock out those 20!
         </div>
-        <button id="closeZlRoastBtn" class="w-full py-2 rounded-xl font-black text-xs bg-amber-400 hover:bg-amber-300 text-slate-950 transition">
-          Fine, doing 20 push-ups 😤
+        <div class="space-y-2 pt-1">
+          <button id="zlDidTaxBtn" class="w-full py-2.5 rounded-xl font-black text-xs bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">
+            I did the 20 push-ups! 🎉
+          </button>
+          <button id="closeZlRoastBtn" class="w-full py-1.5 rounded-xl font-bold text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-400 transition">
+            Close (I'll owe 'em later)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ZL Push-up Tax Celebration Modal (Fireworks OR Hug screen) -->
+    <div id="zlCelebrationModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
+      <div class="relative bg-slate-900 border-2 border-emerald-400 rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-2xl text-center overflow-hidden">
+        <div id="zlCelEmoji" class="text-6xl animate-bounce">🎆</div>
+        <h3 id="zlCelTitle" class="text-xl font-black text-emerald-400">BOOM! Tax Paid!</h3>
+        <p id="zlCelMsg" class="text-sm text-slate-200 leading-snug"></p>
+        <div id="zlCelBadge" class="inline-block bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full">
+          20 Push-ups Cleared
+        </div>
+        <button id="closeZlCelBtn" class="w-full py-2.5 rounded-xl font-black text-xs bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">
+          Back to the board
         </button>
       </div>
     </div>
@@ -1582,6 +1602,45 @@
     if (closeZlBtn) {
       closeZlBtn.addEventListener("click", () => {
         document.getElementById("zlRoastModal")?.classList.add("hidden");
+      });
+    }
+
+    const zlDidTaxBtn = document.getElementById("zlDidTaxBtn");
+    if (zlDidTaxBtn) {
+      zlDidTaxBtn.addEventListener("click", () => {
+        document.getElementById("zlRoastModal")?.classList.add("hidden");
+        const isFireworks = Math.random() < 0.5;
+        const celModal = document.getElementById("zlCelebrationModal");
+        const celEmoji = document.getElementById("zlCelEmoji");
+        const celTitle = document.getElementById("zlCelTitle");
+        const celMsg = document.getElementById("zlCelMsg");
+        const celBadge = document.getElementById("zlCelBadge");
+        if (celModal && celEmoji && celTitle && celMsg && celBadge) {
+          if (isFireworks) {
+            celEmoji.textContent = "🎆✨🎇";
+            celTitle.textContent = "FIREWORKS FOR ZL!";
+            celTitle.className = "text-xl font-black text-amber-400";
+            celMsg.textContent = "Respect! You actually knocked out the 20 push-up tax. Sammy C approves.";
+            celBadge.textContent = "20/20 Push-up Tax Paid 🔥";
+            celBadge.className = "inline-block bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full";
+          } else {
+            celEmoji.textContent = "🫂❤️";
+            celTitle.textContent = "BIG HUG FOR ZL!";
+            celTitle.className = "text-xl font-black text-emerald-400";
+            celMsg.textContent = "Bring it in, big guy. 20 extra push-ups logged — proud of you.";
+            celBadge.textContent = "Teamwork Hug Unlocked 🤗";
+            celBadge.className = "inline-block bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full";
+          }
+          celModal.classList.remove("hidden");
+          pushFeed("Zac", isFireworks ? "Paid the 20 push-up tax! Earned the fireworks screen 🎆" : "Paid the 20 push-up tax! Earned a big hug 🫂");
+        }
+      });
+    }
+
+    const closeZlCelBtn = document.getElementById("closeZlCelBtn");
+    if (closeZlCelBtn) {
+      closeZlCelBtn.addEventListener("click", () => {
+        document.getElementById("zlCelebrationModal")?.classList.add("hidden");
       });
     }
 
