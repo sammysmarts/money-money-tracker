@@ -156,14 +156,24 @@
       <div id="calendarStrip" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
     </section>
 
-    <!-- SAM'S CALISTHENICS CARD -->
+    <!-- SAM'S SCIENCE-BASED CALISTHENICS CARD -->
     <section id="samWorkoutCard" class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
       <div class="flex items-start justify-between gap-2">
         <div>
           <h2 class="text-base font-black text-emerald-400">Sam's Push-up & Calisthenics</h2>
-          <p class="text-[11px] text-slate-400">In addition to mandatory 6+ mi/day • Goal: 100 push-ups by Feb 20</p>
+          <p class="text-[11px] text-slate-400">Science-based daily rotation • Low fatigue • Goal: 100 push-ups by Feb 20</p>
         </div>
         <span id="samDoneBadge" class="text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-slate-800 text-slate-400 shrink-0">Pending</span>
+      </div>
+
+      <!-- Today's Auto-Selected Focus Banner -->
+      <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3 space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <span id="samDayTypeBadge" class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Loading...</span>
+          <span id="samTimeEst" class="text-[10px] font-bold text-slate-400">~10 min</span>
+        </div>
+        <div id="samFocusTitle" class="text-sm font-black text-white"></div>
+        <div id="samFocusDesc" class="text-[11px] text-slate-300 leading-snug"></div>
       </div>
 
       <div class="space-y-2" id="samChecklist"></div>
@@ -343,14 +353,14 @@
       return { current, next, pct };
     }
 
-    const STORAGE_KEY = "money_money_v4";
+    const STORAGE_KEY = "money_money_v5";
     const defaultState = {
       activeUser: "sam",
       selectedDate: getTodayStr(),
       days: {},
       samPR: 0,
       feed: [
-        { user: "System", text: "$50 pot is live. Upload images/jan.jpg–dec.jpg to reveal them tile by tile!", ts: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }
+        { user: "System", text: "$50 pot is live. Science-based push-up plan active — low fatigue, daily progress!", ts: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }
       ]
     };
 
@@ -377,6 +387,8 @@
     }
 
     let state = loadState();
+    // Always default to today's date on every page load
+    state.selectedDate = getTodayStr();
     let zacDodgeCount = 0;
 
     function isPrimeDay(dateStr) {
@@ -426,13 +438,95 @@
       return streak;
     }
 
-    const SAM_ITEMS = [
-      { id: "run", label: "Mandatory 6+ Mile Run (streak baseline)" },
-      { id: "pushups", label: "Push-up Volume Ladder / EMOM Sets" },
-      { id: "rings", label: "Ring Rows / Pull-ups (3x8-12)" },
-      { id: "plank", label: "Plank Hold (build to 3:00 APFT)" },
-      { id: "core", label: "Hollow Body / Slant Board Mobility" }
-    ];
+    // Science-based weekly rotation (Sunday=0 .. Saturday=6)
+    // Built on Grease the Groove (high-frequency sub-maximal), muscular endurance density,
+    // antagonist balance, and recovery days to protect your 6+ mi/day running plan.
+    function getSamDayPlan(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(n => parseInt(n, 10));
+      const dow = new Date(y, m - 1, d).getDay(); // 0=Sun..6=Sat
+
+      const plans = {
+        1: { // Mon: Grease the Groove (Neural Efficiency)
+          badge: "MON • NEURAL STRENGTH (GTG)",
+          time: "~6 min total",
+          title: "Sub-Maximal Push-up Greasing",
+          desc: "3–4 easy sets spaced across the day at ~50–60% of your max (RPE 5–6). Stop well before failure so you leave fresh for running.",
+          items: [
+            { id: "run", label: "Daily 6+ Mile Run (baseline)" },
+            { id: "gtg", label: "3–4 easy sets @ 50–60% max (spread out, crisp form)" },
+            { id: "scap", label: "1x15 Scapular Push-ups (serratus & shoulder health)" }
+          ]
+        },
+        2: { // Tue: Density / Endurance (APFT 2-Min Specificity)
+          badge: "TUE • ENDURANCE DENSITY",
+          time: "~8 min",
+          title: "EMOM / Crisp Volume Block",
+          desc: "Builds local muscular endurance without junk fatigue. Pick a rep number you can hit cleanly every minute for 6–8 minutes.",
+          items: [
+            { id: "run", label: "Daily 6+ Mile Run (baseline)" },
+            { id: "emom", label: "6–8 min EMOM @ ~25–30% of max reps (never grind)" },
+            { id: "core", label: "2x45s Dead Bug or Side Bridge (core stability)" }
+          ]
+        },
+        3: { // Wed: Active Recovery + Antagonist Balance
+          badge: "WED • RECOVERY & BALANCE",
+          time: "~5 min",
+          title: "Zero-Failure Pull & Mobility",
+          desc: "Counteracts internal shoulder rotation from high push-up volume. Keeps tendons happy while your legs absorb weekly mileage.",
+          items: [
+            { id: "run", label: "Daily 6+ Mile Run (baseline)" },
+            { id: "pull", label: "2x12–15 Band Pull-Aparts or Scapular Squeezes" },
+            { id: "mob", label: "3 min wrist/chest opener + slant-board calves" }
+          ]
+        },
+        4: { // Thu: Grease the Groove (Speed & Crisp Lockout)
+          badge: "THU • SPEED & EFFICIENCY",
+          time: "~6 min total",
+          title: "Explosive Sub-Maximal Sets",
+          desc: "Fast, snappy concentric reps teach your CNS to recruit fibers efficiently—directly boosting your 2-minute APFT rep rate.",
+          items: [
+            { id: "run", label: "Daily 6+ Mile Run (baseline)" },
+            { id: "gtg", label: "4 easy sets @ 50% max (fast up, controlled down)" },
+            { id: "plank", label: "1x60–90s Hardstyle Plank (glutes/core braced)" }
+          ]
+        },
+        5: { // Fri: Pyramid / Ladder (Low-Fatigue Volume)
+          badge: "FRI • VOLUME LADDER",
+          time: "~8–10 min",
+          title: "Sub-Failure Rep Ladder",
+          desc: "Rest 20–30 sec between rungs (e.g., 5-10-15-10-5 or scaled to you). Accumulates high total reps with minimal soreness.",
+          items: [
+            { id: "run", label: "Daily 6+ Mile Run (baseline)" },
+            { id: "ladder", label: "1 Push-up Ladder (stop if form slows or RPE hits 8)" },
+            { id: "pull", label: "2x12 Inverted Rows or Band Pull-Aparts" }
+          ]
+        },
+        6: { // Sat: APFT Check-in OR Easy Flow
+          badge: "SAT • TEST OR FLOW",
+          time: "~5–8 min",
+          title: "1 Crisp Test Set (Bi-weekly) or Easy 2x20",
+          desc: "Only test a 2-min max set every 2 weeks—on off weeks, just do 2 smooth, controlled sets to keep the groove without digging a recovery hole.",
+          items: [
+            { id: "run", label: "Daily 6+ Mile Run (baseline)" },
+            { id: "sat_main", label: "1x2-min Max Test (if test week) OR 2 easy sets @ 60%" },
+            { id: "plank", label: "1x90–120s APFT Plank Practice (optional)" }
+          ]
+        },
+        0: { // Sun: Full Recovery Reset
+          badge: "SUN • RECOVERY RESET",
+          time: "~5 min",
+          title: "Tendon & Tissue Care",
+          desc: "Supercompensation happens when you rest. Light movement, zero strain—counts 100% toward your streak.",
+          items: [
+            { id: "run", label: "Daily 6+ Mile Run (baseline)" },
+            { id: "easy", label: "1x15–20 super easy push-ups (blood flow only)" },
+            { id: "mob", label: "5 min calf / hip flexor / thoracic mobility" }
+          ]
+        }
+      };
+
+      return plans[dow] || plans[1];
+    }
 
     const ZAC_ITEMS = {
       gym: [
@@ -571,9 +665,15 @@
 
     function renderWorkouts() {
       const day = getDayObj(state.selectedDate);
+      const samPlan = getSamDayPlan(state.selectedDate);
+
+      document.getElementById("samDayTypeBadge").textContent = samPlan.badge;
+      document.getElementById("samTimeEst").textContent = samPlan.time;
+      document.getElementById("samFocusTitle").textContent = samPlan.title;
+      document.getElementById("samFocusDesc").textContent = samPlan.desc;
 
       const samList = document.getElementById("samChecklist");
-      samList.innerHTML = SAM_ITEMS.map(item => {
+      samList.innerHTML = samPlan.items.map(item => {
         const checked = !!day.sam.checks[item.id];
         return `
           <label class="flex items-center gap-2.5 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 cursor-pointer">
