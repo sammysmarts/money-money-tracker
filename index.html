@@ -73,9 +73,9 @@
       <div class="flex items-center justify-between gap-2">
         <div>
           <h2 class="text-sm font-black tracking-wide text-fuchsia-400 uppercase">Monthly Reveal Board</h2>
-          <p class="text-[11px] text-slate-400">New image every month • New peel order every day</p>
+          <p class="text-[11px] text-slate-400">1 tile per day of the month • Uncovers fully by month end</p>
         </div>
-        <div id="peelCounter" class="text-xs font-black text-amber-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg shrink-0">0 / 12</div>
+        <div id="peelCounter" class="text-xs font-black text-amber-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg shrink-0">0 / 31</div>
       </div>
 
       <!-- Hidden Reveal Canvas + Overlay Grid -->
@@ -83,8 +83,8 @@
         <!-- Dynamic Monthly Image (rendered by JS from images/jan.jpg ... dec.jpg) -->
         <div id="monthlyThemeBg" class="relative w-full h-full flex items-center justify-center overflow-hidden"></div>
 
-        <!-- 12 Peel-Off Tiles Grid (4x3) -->
-        <div id="peelGrid" class="absolute inset-0 grid grid-cols-4 grid-rows-3 gap-0.5 p-0.5"></div>
+        <!-- Monthly Full-Month Peel-Off Tiles Grid (1 tile per day of the month) -->
+        <div id="peelGrid" class="absolute inset-0 grid gap-0.5 p-0.5"></div>
       </div>
     </section>
 
@@ -264,16 +264,16 @@
     const MONTHLY_IMAGES = [
       "images/jan.jpg",
       "images/feb.jpg",
-      "images/mar.jpg",
-      "images/apr.jpg",
+      "images/march.jpg",
+      "images/april.jpg",
       "images/may.jpg",
-      "images/jun.jpg",
-      "images/jul.jpg",
-      "images/aug.jpg",
-      "images/sep.jpg",
-      "images/oct.jpg",
-      "images/nov.jpg",
-      "images/dec.jpg"
+      "images/june.jpg",
+      "images/july.jpg",
+      "images/august.jpg",
+      "images/september.jpg",
+      "images/october.jpg",
+      "images/november.jpg",
+      "images/december.jpg"
     ];
 
     function makeCanSVG(bg, stripe, label, textCol = "#ffffff") {
@@ -328,16 +328,27 @@
       { min: 365, name: "365d Full Year Legend",  color: "#facc15", svg: makeIconSVG("#422006", "🏆", "#fde047") }
     ];
 
-    function getDailyTileOrder(dateStr) {
+    function getDailyTileOrder(dateStr, tileCount) {
       const seedParts = dateStr.split("-").map(n => parseInt(n, 10));
-      let seed = seedParts[0] * 10000 + seedParts[1] * 100 + seedParts[2];
-      const arr = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+      let seed = seedParts[0] * 10000 + seedParts[1] * 100; // consistent monthly shuffle
+      const arr = Array.from({ length: tileCount }, (_, i) => i);
       for (let i = arr.length - 1; i > 0; i--) {
         seed = (seed * 1664525 + 1013904223) % 4294967296;
         const j = seed % (i + 1);
         [arr[i], arr[j]] = [arr[j], arr[i]];
       }
       return arr;
+    }
+
+    function calcMonthWins(year, month1Based) {
+      const prefix = `${year}-${String(month1Based).padStart(2, "0")}-`;
+      let total = 0;
+      for (const key in state.days) {
+        if (!key.startsWith(prefix)) continue;
+        if (state.days[key].sam?.done) total++;
+        if (state.days[key].zac?.done) total++;
+      }
+      return total;
     }
 
     function getTier(streak) {
@@ -575,15 +586,23 @@
         />
       `;
 
-      const totalWins = calcTotalWins();
-      const peeled = Math.min(12, totalWins % 13 === 0 && totalWins > 0 ? 12 : totalWins % 12);
-      document.getElementById("peelCounter").textContent = `${peeled} / 12`;
+      const yearNum = parseInt(dateParts[0], 10);
+      const monthNum = parseInt(dateParts[1], 10);
+      const daysInMonth = new Date(yearNum, monthNum, 0).getDate(); // 28, 29, 30, or 31
+      const cols = daysInMonth <= 28 ? 7 : 8; // 7x4 for Feb (28), 8x4 for 29-31
+      const rows = Math.ceil(daysInMonth / cols);
 
-      const tileOrder = getDailyTileOrder(state.selectedDate);
+      const monthWins = calcMonthWins(yearNum, monthNum);
+      const peeled = Math.min(daysInMonth, monthWins);
+      document.getElementById("peelCounter").textContent = `${peeled} / ${daysInMonth}`;
+
+      const tileOrder = getDailyTileOrder(state.selectedDate, daysInMonth);
       const grid = document.getElementById("peelGrid");
-      grid.innerHTML = Array.from({ length: 12 }, (_, idx) => {
+      grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+      grid.innerHTML = Array.from({ length: daysInMonth }, (_, idx) => {
         const isPeeled = tileOrder.indexOf(idx) < peeled;
-        return `<div class="peel-tile ${isPeeled ? "peeled" : ""} bg-slate-900 border border-fuchsia-400/30 flex items-center justify-center text-[11px] font-black text-fuchsia-300/70">
+        return `<div class="peel-tile ${isPeeled ? "peeled" : ""} bg-slate-900 border border-fuchsia-400/30 flex items-center justify-center text-[10px] font-black text-fuchsia-300/70">
           ${idx + 1}
         </div>`;
       }).join("");
