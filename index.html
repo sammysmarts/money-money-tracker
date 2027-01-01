@@ -270,6 +270,38 @@
       </div>
     </section>
 
+    <!-- FREE-FORM WORKOUT CARD (Counts for the day!) -->
+    <section id="freeformWorkoutCard" class="bg-slate-900 border border-purple-500/30 rounded-2xl p-4 space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base font-black text-purple-400">Free-Form Workout Log</h2>
+          <p class="text-[11px] text-slate-400">Off-plan day? Log whatever you did &amp; it still counts for your streak.</p>
+        </div>
+        <span id="freeformUserTag" class="text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-purple-500/20 text-purple-300 shrink-0">Sammy C</span>
+      </div>
+
+      <textarea id="freeformInput" rows="2" placeholder="What did you do today? (e.g. 45 min basketball, hike, kettlebells...)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-400 resize-none"></textarea>
+
+      <button id="logFreeformBtn" class="w-full py-2.5 rounded-xl font-black text-sm bg-purple-500 hover:bg-purple-400 text-slate-950 transition">
+        Log Free-Form &amp; Count Today ✓
+      </button>
+    </section>
+
+    <!-- ZL Free-Form Troll Modal -->
+    <div id="zlRoastModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+      <div class="bg-slate-900 border-2 border-amber-400 rounded-2xl p-5 max-w-sm w-full space-y-3 shadow-2xl text-center">
+        <div class="text-3xl">👀</div>
+        <h3 class="text-lg font-black text-amber-400">Hold on, ZL...</h3>
+        <p id="zlRoastMessage" class="text-sm text-slate-200 leading-snug"></p>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-bold text-emerald-300">
+          ✅ Your day still counted — now drop and knock out those 20!
+        </div>
+        <button id="closeZlRoastBtn" class="w-full py-2 rounded-xl font-black text-xs bg-amber-400 hover:bg-amber-300 text-slate-950 transition">
+          Fine, doing 20 push-ups 😤
+        </button>
+      </div>
+    </div>
+
     <!-- Trash Talk Feed -->
     <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
       <div class="flex items-center justify-between gap-2">
@@ -342,13 +374,15 @@
           sam: {
             done: !!(l.sam?.done || r.sam?.done),
             checks: Object.assign({}, r.sam?.checks || {}, l.sam?.checks || {}),
-            reps: Math.max(l.sam?.reps || 0, r.sam?.reps || 0)
+            reps: Math.max(l.sam?.reps || 0, r.sam?.reps || 0),
+            freeform: l.sam?.freeform || r.sam?.freeform || ""
           },
           zac: {
             done: !!(l.zac?.done || r.zac?.done),
             mode: l.zac?.mode || r.zac?.mode || "gym",
             checks: Object.assign({}, r.zac?.checks || {}, l.zac?.checks || {}),
-            notes: l.zac?.notes || r.zac?.notes || ""
+            notes: l.zac?.notes || r.zac?.notes || "",
+            freeform: l.zac?.freeform || r.zac?.freeform || ""
           }
         };
       });
@@ -1120,6 +1154,15 @@
         ? "text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-sky-500/20 text-sky-300 shrink-0"
         : "text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-slate-800 text-slate-400 shrink-0";
       document.getElementById("toggleZacDoneBtn").textContent = day.zac.done ? "Completed ✓ (Undo)" : "Mark Zac's Day Complete";
+
+      // Sync Free-Form card for the active user
+      const ffTag = document.getElementById("freeformUserTag");
+      const ffInput = document.getElementById("freeformInput");
+      if (ffTag && ffInput) {
+        const who = state.activeUser === "zac" ? "zac" : "sam";
+        ffTag.textContent = who === "zac" ? "Zac (ZL)" : "Sammy C";
+        ffInput.value = day[who]?.freeform || "";
+      }
     }
 
     function renderFeed() {
@@ -1390,6 +1433,64 @@
     const recapSel = document.getElementById("recapMonthSelect");
     if (recapSel) {
       recapSel.addEventListener("change", () => renderMonthlyRecap());
+    }
+
+    // Daily-rotating ZL free-form roast messages (changes based on the day of week)
+    function getZLRoastMessage(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(n => parseInt(n, 10));
+      const dow = new Date(y, m - 1, d).getDay(); // 0=Sun..6=Sat
+      const roasts = [
+        "Sunday free-form? Respectable... but you definitely could've done more. Knock out 20 push-ups too.",
+        "Monday free-form?! It's literally the start of the week, ZL. You could've done more — drop and give me 20 push-ups.",
+        "Solid effort for a Tuesday, I guess, but you could've done more. Add 20 push-ups right now.",
+        "Hump day shortcut detected. You could've done more, Zac — do 20 push-ups to make it official.",
+        "Thursday free-form logged. Don't stop there — you could've done more. Knock out 20 push-ups!",
+        "Trying to coast into the weekend on a Friday? You could've done more. 20 push-ups too, no excuses.",
+        "Saturday free-form? Better than zero, but you could've done more. Knock out 20 push-ups and earn that beer."
+      ];
+      return roasts[dow] || roasts[1];
+    }
+
+    const logFfBtn = document.getElementById("logFreeformBtn");
+    if (logFfBtn) {
+      logFfBtn.addEventListener("click", () => {
+        const who = state.activeUser === "zac" ? "zac" : "sam";
+        const inp = document.getElementById("freeformInput");
+        const text = (inp ? inp.value : "").trim();
+        if (!text) {
+          if (inp) inp.focus();
+          return;
+        }
+        const day = getDayObj(state.selectedDate);
+        day[who].freeform = text;
+        day[who].done = true;
+        saveState();
+        renderAll();
+
+        const otherDone = who === "sam" ? day.zac.done : day.sam.done;
+        const label = who === "sam" ? "Sammy C" : "Zac";
+        const otherLabel = who === "sam" ? "Zac" : "Sammy C";
+        const tileNote = otherDone
+          ? " — both done, peeled a tile! ✅"
+          : ` — waiting on ${otherLabel} to peel today's tile! ⏳`;
+        pushFeed(label, `Free-form (${state.selectedDate}): "${text}"${tileNote}`);
+
+        if (who === "zac") {
+          const modal = document.getElementById("zlRoastModal");
+          const msg = document.getElementById("zlRoastMessage");
+          if (modal && msg) {
+            msg.textContent = getZLRoastMessage(state.selectedDate);
+            modal.classList.remove("hidden");
+          }
+        }
+      });
+    }
+
+    const closeZlBtn = document.getElementById("closeZlRoastBtn");
+    if (closeZlBtn) {
+      closeZlBtn.addEventListener("click", () => {
+        document.getElementById("zlRoastModal")?.classList.add("hidden");
+      });
     }
 
     const syncInp = document.getElementById("input-sync-code");
