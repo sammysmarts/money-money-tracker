@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>$50 Money Money — Sam vs. Zac</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .badge-svg { width: 48px; height: 48px; flex-shrink: 0; display: block; }
+    .peel-tile {
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .peel-tile.peeled {
+      opacity: 0;
+      transform: scale(0.7) rotate(6deg);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+  <div id="app" class="max-w-lg mx-auto px-3 pt-4 space-y-4 overflow-x-hidden">
+
+    <!-- Header & Stakes -->
+    <header class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-xl font-black tracking-tight text-amber-400">$50 MONEY MONEY</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Sam Cincotta vs. Zac Line • Streak on the line</p>
+        </div>
+        <button id="vaultToggleBtn" class="shrink-0 text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 px-3 py-1.5 rounded-xl transition">
+          Vault (365d)
+        </button>
+      </div>
+
+      <!-- Countdown & Pot -->
+      <div class="grid grid-cols-3 gap-2 mt-3 text-center">
+        <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800/80 min-w-0">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Pot</div>
+          <div class="text-base font-black text-emerald-400">$50</div>
+        </div>
+        <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800/80 min-w-0">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Feb 20 APFT</div>
+          <div id="countdownDays" class="text-base font-black text-sky-400">--d</div>
+        </div>
+        <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800/80 min-w-0">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Leader</div>
+          <div id="leaderLabel" class="text-base font-black text-amber-300 truncate">Tied</div>
+        </div>
+      </div>
+
+      <!-- Daily 6+ Miles Baseline Callout for ZL -->
+      <div class="mt-3 text-[11px] bg-amber-500/10 border border-amber-500/30 text-amber-200 rounded-xl px-3 py-2 flex items-center gap-2">
+        <span class="font-bold shrink-0">ZL Note:</span>
+        <span>All of Sam's calisthenics below are <strong class="text-white">in addition to his mandatory 6+ miles/day</strong> running streak.</span>
+      </div>
+    </header>
+
+    <!-- Monthly Peel-Off Board (BYO Images from images/ folder) -->
+    <section class="bg-slate-900 border border-fuchsia-500/40 rounded-2xl p-4 space-y-2.5 shadow-lg">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-black tracking-wide text-fuchsia-400 uppercase">Monthly Reveal Board</h2>
+          <p class="text-[11px] text-slate-400">New image every month • New peel order every day</p>
+        </div>
+        <div id="peelCounter" class="text-xs font-black text-amber-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg shrink-0">0 / 12</div>
+      </div>
+
+      <!-- Hidden Reveal Canvas + Overlay Grid -->
+      <div class="relative rounded-xl overflow-hidden border-2 border-fuchsia-500/50 bg-slate-950 h-56 flex items-center justify-center">
+        <!-- Dynamic Monthly Image (rendered by JS from images/jan.jpg ... dec.jpg) -->
+        <div id="monthlyThemeBg" class="relative w-full h-full flex items-center justify-center overflow-hidden"></div>
+
+        <!-- 12 Peel-Off Tiles Grid (4x3) -->
+        <div id="peelGrid" class="absolute inset-0 grid grid-cols-4 grid-rows-3 gap-0.5 p-0.5"></div>
+      </div>
+    </section>
+
+    <!-- Leaderboard Cards -->
+    <section class="grid grid-cols-2 gap-3">
+      <!-- Sam Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between min-w-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <div id="samBadgeContainer" class="shrink-0"></div>
+          <div class="min-w-0">
+            <div class="text-sm font-black truncate">Sam</div>
+            <div class="text-[10px] text-emerald-400 font-bold">+6 mi/day</div>
+          </div>
+        </div>
+        <div class="mt-2">
+          <div class="flex items-baseline justify-between">
+            <span id="samStreakNum" class="text-2xl font-black text-white">0</span>
+            <span class="text-[10px] text-slate-400 uppercase font-bold">day streak</span>
+          </div>
+          <div id="samBadgeName" class="text-[10px] text-amber-300 font-semibold truncate mt-0.5">Empty Cooler</div>
+          <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mt-1.5">
+            <div id="samNextBar" class="bg-amber-400 h-full transition-all" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zac Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between min-w-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <div id="zacBadgeContainer" class="shrink-0"></div>
+          <div class="min-w-0">
+            <div class="text-sm font-black truncate">Zac (ZL)</div>
+            <div id="zacModeTag" class="text-[10px] text-sky-400 font-bold">PPL</div>
+          </div>
+        </div>
+        <div class="mt-2">
+          <div class="flex items-baseline justify-between">
+            <span id="zacStreakNum" class="text-2xl font-black text-white">0</span>
+            <span class="text-[10px] text-slate-400 uppercase font-bold">day streak</span>
+          </div>
+          <div id="zacBadgeName" class="text-[10px] text-amber-300 font-semibold truncate mt-0.5">Empty Cooler</div>
+          <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mt-1.5">
+            <div id="zacNextBar" class="bg-sky-400 h-full transition-all" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collapsible Full Year Vault (365d) -->
+    <section id="vaultDrawer" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-black text-amber-400">Full Year Vault (24 Tiers • 365 Days)</h2>
+        <span class="text-[10px] text-slate-400">Based on active user</span>
+      </div>
+      <div id="vaultGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-80 overflow-y-auto pr-1"></div>
+    </section>
+
+    <!-- Active User Switcher & Date Strip -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="inline-flex bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <button id="switchSam" class="px-3 py-1 rounded-lg text-xs font-bold transition bg-emerald-500 text-slate-950">I'm Sam</button>
+          <button id="switchZac" class="px-3 py-1 rounded-lg text-xs font-bold transition text-slate-400">I'm Zac (ZL)</button>
+        </div>
+        <div id="selectedDateLabel" class="text-xs font-bold text-slate-300"></div>
+      </div>
+
+      <!-- Horizontal 14-day Calendar Strip -->
+      <div id="calendarStrip" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+    </section>
+
+    <!-- SAM'S CALISTHENICS CARD -->
+    <section id="samWorkoutCard" class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base font-black text-emerald-400">Sam's Push-up & Calisthenics</h2>
+          <p class="text-[11px] text-slate-400">In addition to mandatory 6+ mi/day • Goal: 100 push-ups by Feb 20</p>
+        </div>
+        <span id="samDoneBadge" class="text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-slate-800 text-slate-400 shrink-0">Pending</span>
+      </div>
+
+      <div class="space-y-2" id="samChecklist"></div>
+
+      <!-- 100 Push-up Progress -->
+      <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-slate-300">Max Unbroken / Daily Push-up PR</span>
+          <span class="font-black text-emerald-400"><span id="samPRDisplay">0</span> / 100</span>
+        </div>
+        <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+          <div id="samPRBar" class="bg-emerald-400 h-full transition-all" style="width:0%"></div>
+        </div>
+        <div class="flex gap-2">
+          <input id="samPushupInput" type="number" min="0" max="300" placeholder="Today's max set / total reps" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400" />
+          <button id="saveSamRepsBtn" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg shrink-0">Save</button>
+        </div>
+      </div>
+
+      <!-- 3:00 Plank Timer -->
+      <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">APFT Plank Timer</div>
+          <div id="plankTimerDisplay" class="text-xl font-black font-mono text-white">03:00</div>
+        </div>
+        <div class="flex gap-2">
+          <button id="plankStartBtn" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg">Start</button>
+          <button id="plankResetBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs px-3 py-1.5 rounded-lg">Reset</button>
+        </div>
+      </div>
+
+      <button id="toggleSamDoneBtn" class="w-full py-2.5 rounded-xl font-black text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">
+        Mark Sam's Day Complete
+      </button>
+    </section>
+
+    <!-- ZAC'S PPL CARD -->
+    <section id="zacWorkoutCard" class="bg-slate-900 border border-sky-500/30 rounded-2xl p-4 space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base font-black text-sky-400">Zac's (ZL) PPL Routine</h2>
+          <p class="text-[11px] text-slate-400">Switch between Gym & Home setup anytime</p>
+        </div>
+        <span id="zacDoneBadge" class="text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-slate-800 text-slate-400 shrink-0">Pending</span>
+      </div>
+
+      <!-- Gym | Home Toggle -->
+      <div class="inline-flex w-full bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <button id="zacModeGym" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-sky-500 text-slate-950">Gym</button>
+        <button id="zacModeHome" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition text-slate-400">Home</button>
+      </div>
+
+      <div class="space-y-2" id="zacChecklist"></div>
+
+      <input id="zacNotesInput" type="text" placeholder="Optional weights / rep notes..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400" />
+
+      <div class="overflow-visible">
+        <button id="toggleZacDoneBtn" class="w-full py-2.5 rounded-xl font-black text-sm bg-sky-500 hover:bg-sky-400 text-slate-950 transition">
+          Mark Zac's Day Complete
+        </button>
+      </div>
+    </section>
+
+    <!-- Trash Talk Feed -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-black text-amber-400">Trash-Talk & Hype Feed</h2>
+        <span id="syncStatus" class="text-[10px] font-bold text-slate-400">Local Sync</span>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5" id="quickChips"></div>
+
+      <div class="flex gap-2">
+        <input id="chatInput" type="text" placeholder="Drop some trash talk..." class="flex-1 min-w-0 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+        <button id="sendChatBtn" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-3 py-2 rounded-xl shrink-0">Send</button>
+      </div>
+
+      <div id="feedList" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+    </section>
+
+  </div>
+
+  <script>
+    // Optional: Paste Firebase config here when ready for cross-device live sync.
+    const FIREBASE_CONFIG = null;
+
+    // Place your lowercase image files inside an `images/` folder right next to index.html.
+    const MONTHLY_IMAGES = [
+      "images/jan.jpg",
+      "images/feb.jpg",
+      "images/mar.jpg",
+      "images/apr.jpg",
+      "images/may.jpg",
+      "images/jun.jpg",
+      "images/jul.jpg",
+      "images/aug.jpg",
+      "images/sep.jpg",
+      "images/oct.jpg",
+      "images/nov.jpg",
+      "images/dec.jpg"
+    ];
+
+    function makeCanSVG(bg, stripe, label, textCol = "#ffffff") {
+      return `<svg class="badge-svg" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+        <rect x="16" y="8" width="32" height="48" rx="6" fill="${bg}" stroke="#e2e8f0" stroke-width="2"/>
+        <rect x="18" y="6" width="28" height="4" rx="2" fill="#cbd5e1"/>
+        <rect x="18" y="54" width="28" height="4" rx="2" fill="#94a3b8"/>
+        <rect x="16" y="22" width="32" height="20" fill="${stripe}"/>
+        <text x="32" y="35" text-anchor="middle" font-size="9" font-weight="900" fill="${textCol}" font-family="sans-serif">${label}</text>
+      </svg>`;
+    }
+
+    function makeIconSVG(bg, emoji, ring = "#fbbf24") {
+      return `<svg class="badge-svg" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="32" cy="32" r="28" fill="${bg}" stroke="${ring}" stroke-width="3"/>
+        <text x="32" y="40" text-anchor="middle" font-size="24">${emoji}</text>
+      </svg>`;
+    }
+
+    function makeJerseySVG(bg, accent, num, label) {
+      return `<svg class="badge-svg" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+        <rect x="12" y="8" width="40" height="48" rx="10" fill="${bg}" stroke="${accent}" stroke-width="3"/>
+        <text x="32" y="33" text-anchor="middle" font-size="16" font-weight="900" fill="${accent}" font-family="sans-serif">${num}</text>
+        <text x="32" y="48" text-anchor="middle" font-size="8" font-weight="800" fill="#ffffff" font-family="sans-serif">${label}</text>
+      </svg>`;
+    }
+
+    const TIERS = [
+      { min: 0,   name: "Empty Cooler",           color: "#475569", svg: makeCanSVG("#1e293b", "#334155", "EMPTY", "#94a3b8") },
+      { min: 1,   name: "SweetWater 420",         color: "#22c55e", svg: makeCanSVG("#15803d", "#fbbf24", "420", "#052e16") },
+      { min: 3,   name: "Tropicalia IPA",         color: "#0ea5e9", svg: makeCanSVG("#0284c7", "#38bdf8", "TROP", "#082f49") },
+      { min: 5,   name: "Halfway Crooks",         color: "#eab308", svg: makeCanSVG("#18181b", "#facc15", "HC", "#18181b") },
+      { min: 7,   name: "Tree House Julius",      color: "#f97316", svg: makeCanSVG("#ea580c", "#fde047", "JULIUS", "#431407") },
+      { min: 10,  name: "Prairie Bomb!",          color: "#a855f7", svg: makeCanSVG("#3b0764", "#f97316", "BOMB!", "#ffffff") },
+      { min: 14,  name: "LSU Purple Fig Tree",    color: "#9333ea", svg: makeIconSVG("#2e1065", "🌳", "#c084fc") },
+      { min: 18,  name: "Rad Power E-Bike",       color: "#10b981", svg: makeIconSVG("#064e3b", "⚡", "#34d399") },
+      { min: 21,  name: "WLED Light Tower",       color: "#ec4899", svg: makeIconSVG("#500724", "💡", "#f472b6") },
+      { min: 28,  name: "Juice Juice Juice Hat",  color: "#fb923c", svg: makeIconSVG("#431407", "🧢", "#fb923c") },
+      { min: 35,  name: "Georgia Ave / BeltLine", color: "#14b8a6", svg: makeIconSVG("#042f2e", "🎨", "#2dd4bf") },
+      { min: 42,  name: "C.J. Parker (Baywatch)", color: "#ef4444", svg: makeIconSVG("#7f1d1d", "🛟", "#fca5a5") },
+      { min: 56,  name: "Stephanie Holden",       color: "#dc2626", svg: makeIconSVG("#450a0a", "🌊", "#f87171") },
+      { min: 70,  name: "Caroline Holden",        color: "#f43f5e", svg: makeIconSVG("#4c0519", "☀️", "#fda4af") },
+      { min: 90,  name: "Center Parc Stadium",    color: "#38bdf8", svg: makeIconSVG("#0c4a6e", "🏟️", "#7dd3fc") },
+      { min: 105, name: "Hank Aaron #715",        color: "#e11d48", svg: makeJerseySVG("#1e3a8a", "#fbbf24", "715", "HANK") },
+      { min: 120, name: "Chipper Jones #10",      color: "#ef4444", svg: makeJerseySVG("#1e3a8a", "#ef4444", "10", "CHIP") },
+      { min: 140, name: "Ronald Acuña Jr. #13",   color: "#f59e0b", svg: makeJerseySVG("#991b1b", "#fde047", "13", "ACUÑA") },
+      { min: 160, name: "Freddie Freeman #5",     color: "#3b82f6", svg: makeJerseySVG("#1e3a8a", "#ffffff", "5", "FREDDIE") },
+      { min: 180, name: "'96 Olympic Cauldron",   color: "#fbbf24", svg: makeIconSVG("#451a03", "🔥", "#fbbf24") },
+      { min: 210, name: "Spud Webb '86 Slam",     color: "#dc2626", svg: makeJerseySVG("#991b1b", "#facc15", "4", "SPUD") },
+      { min: 250, name: "Dominique Wilkins #21",  color: "#ef4444", svg: makeJerseySVG("#7f1d1d", "#fbbf24", "21", "NIQUE") },
+      { min: 300, name: "Vince Carter #15",       color: "#a855f7", svg: makeJerseySVG("#3b0764", "#facc15", "15", "VC") },
+      { min: 365, name: "365d Full Year Legend",  color: "#facc15", svg: makeIconSVG("#422006", "🏆", "#fde047") }
+    ];
+
+    function getDailyTileOrder(dateStr) {
+      const seedParts = dateStr.split("-").map(n => parseInt(n, 10));
+      let seed = seedParts[0] * 10000 + seedParts[1] * 100 + seedParts[2];
+      const arr = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+      for (let i = arr.length - 1; i > 0; i--) {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        const j = seed % (i + 1);
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function getTier(streak) {
+      let current = TIERS[0];
+      let next = TIERS[1] || null;
+      for (let i = 0; i < TIERS.length; i++) {
+        if (streak >= TIERS[i].min) {
+          current = TIERS[i];
+          next = TIERS[i + 1] || null;
+        }
+      }
+      const pct = next ? Math.min(100, Math.round(((streak - current.min) / (next.min - current.min)) * 100)) : 100;
+      return { current, next, pct };
+    }
+
+    const STORAGE_KEY = "money_money_v4";
+    const defaultState = {
+      activeUser: "sam",
+      selectedDate: getTodayStr(),
+      days: {},
+      samPR: 0,
+      feed: [
+        { user: "System", text: "$50 pot is live. Upload images/jan.jpg–dec.jpg to reveal them tile by tile!", ts: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }
+      ]
+    };
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...defaultState, ...JSON.parse(raw) } : structuredClone(defaultState);
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn("Storage save failed:", e);
+      }
+    }
+
+    let state = loadState();
+    let zacDodgeCount = 0;
+
+    function isPrimeDay(dateStr) {
+      const dayNum = parseInt(dateStr.split("-")[2], 10);
+      if (dayNum < 2) return false;
+      for (let i = 2; i <= Math.sqrt(dayNum); i++) {
+        if (dayNum % i === 0) return false;
+      }
+      return true;
+    }
+
+    function getDayObj(dateStr) {
+      if (!state.days[dateStr]) {
+        state.days[dateStr] = {
+          sam: { done: false, checks: {}, reps: 0 },
+          zac: { done: false, mode: "gym", checks: {}, notes: "" }
+        };
+      }
+      return state.days[dateStr];
+    }
+
+    function calcTotalWins() {
+      let total = 0;
+      for (const key in state.days) {
+        if (state.days[key].sam?.done) total++;
+        if (state.days[key].zac?.done) total++;
+      }
+      return total;
+    }
+
+    function calcStreak(who) {
+      let streak = 0;
+      const d = new Date();
+      const todayKey = getTodayStr();
+      if (!(state.days[todayKey] && state.days[todayKey][who]?.done)) {
+        d.setDate(d.getDate() - 1);
+      }
+      for (let i = 0; i < 400; i++) {
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        if (state.days[key] && state.days[key][who]?.done) {
+          streak++;
+          d.setDate(d.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    const SAM_ITEMS = [
+      { id: "run", label: "Mandatory 6+ Mile Run (streak baseline)" },
+      { id: "pushups", label: "Push-up Volume Ladder / EMOM Sets" },
+      { id: "rings", label: "Ring Rows / Pull-ups (3x8-12)" },
+      { id: "plank", label: "Plank Hold (build to 3:00 APFT)" },
+      { id: "core", label: "Hollow Body / Slant Board Mobility" }
+    ];
+
+    const ZAC_ITEMS = {
+      gym: [
+        { id: "cardio", label: "10-20 min Treadmill" },
+        { id: "push", label: "3x10-12 Push (Bench Press)" },
+        { id: "pull", label: "3x10-12 Pull (Cable Row)" },
+        { id: "legs", label: "3x10-12 Legs (Deadlift)" },
+        { id: "acc", label: "2x15 Accessory (Bicep Curls / Tricep Ext)" }
+      ],
+      home: [
+        { id: "cardio", label: "10-20 min Brisk Walk / Cardio" },
+        { id: "push", label: "3x10-12 Push (DB Floor Press / Push-ups)" },
+        { id: "pull", label: "3x10-12 Pull (DB / Band Rows)" },
+        { id: "legs", label: "3x10-12 Legs (RDL / Goblet Squat)" },
+        { id: "acc", label: "2x15 Accessory (Curls / Overhead Ext)" }
+      ]
+    };
+
+    const QUICK_CHIPS = [
+      "Crack a 420 after that set 🍺",
+      "6 miles is just the warm-up 🏃",
+      "Peel another tile off the board! 🎬",
+      "Earn that Tree House Julius 🍊",
+      "Prairie Bomb! level effort 💣",
+      "Human Highlight Film energy 🏀"
+    ];
+
+    function renderCountdown() {
+      const target = new Date("2027-02-20T08:00:00");
+      const diff = Math.max(0, Math.ceil((target - new Date()) / (1000 * 60 * 60 * 24)));
+      document.getElementById("countdownDays").textContent = `${diff}d`;
+    }
+
+    function renderPeelBoard() {
+      const dateParts = state.selectedDate.split("-");
+      const monthIdx = Math.max(0, Math.min(11, parseInt(dateParts[1], 10) - 1));
+      const imgSrc = MONTHLY_IMAGES[monthIdx];
+
+      const bgEl = document.getElementById("monthlyThemeBg");
+      bgEl.innerHTML = `
+        <img
+          src="${imgSrc}"
+          alt="Monthly reveal"
+          class="w-full h-full object-cover object-top"
+          onerror="this.parentElement.innerHTML='<div class=&quot;px-4 text-center text-xs text-slate-400&quot;>Missing <span class=&quot;text-amber-300 font-mono&quot;>${imgSrc}</span><br/>Add it to your <span class=&quot;font-mono&quot;>images/</span> folder</div>'"
+        />
+      `;
+
+      const totalWins = calcTotalWins();
+      const peeled = Math.min(12, totalWins % 13 === 0 && totalWins > 0 ? 12 : totalWins % 12);
+      document.getElementById("peelCounter").textContent = `${peeled} / 12`;
+
+      const tileOrder = getDailyTileOrder(state.selectedDate);
+      const grid = document.getElementById("peelGrid");
+      grid.innerHTML = Array.from({ length: 12 }, (_, idx) => {
+        const isPeeled = tileOrder.indexOf(idx) < peeled;
+        return `<div class="peel-tile ${isPeeled ? "peeled" : ""} bg-slate-900 border border-fuchsia-400/30 flex items-center justify-center text-[11px] font-black text-fuchsia-300/70">
+          ${idx + 1}
+        </div>`;
+      }).join("");
+    }
+
+    function renderLeaderboard() {
+      const sStreak = calcStreak("sam");
+      const zStreak = calcStreak("zac");
+      const sTier = getTier(sStreak);
+      const zTier = getTier(zStreak);
+
+      document.getElementById("samStreakNum").textContent = sStreak;
+      document.getElementById("samBadgeContainer").innerHTML = sTier.current.svg;
+      document.getElementById("samBadgeName").textContent = sTier.current.name;
+      document.getElementById("samNextBar").style.width = `${sTier.pct}%`;
+
+      document.getElementById("zacStreakNum").textContent = zStreak;
+      document.getElementById("zacBadgeContainer").innerHTML = zTier.current.svg;
+      document.getElementById("zacBadgeName").textContent = zTier.current.name;
+      document.getElementById("zacNextBar").style.width = `${zTier.pct}%`;
+
+      const leaderEl = document.getElementById("leaderLabel");
+      if (sStreak > zStreak) leaderEl.textContent = "Sam";
+      else if (zStreak > sStreak) leaderEl.textContent = "Zac";
+      else leaderEl.textContent = "Tied";
+
+      renderVault(calcStreak(state.activeUser));
+    }
+
+    function renderVault(activeStreak) {
+      const grid = document.getElementById("vaultGrid");
+      grid.innerHTML = TIERS.map(t => {
+        const unlocked = activeStreak >= t.min;
+        return `
+          <div class="p-2 rounded-xl border ${unlocked ? "border-amber-400/50 bg-slate-800/80" : "border-slate-800 bg-slate-950/60 opacity-50"} flex flex-col items-center text-center gap-1 min-w-0">
+            <div>${t.svg}</div>
+            <div class="text-[10px] font-bold leading-tight text-white truncate w-full">${t.name}</div>
+            <div class="text-[9px] font-bold ${unlocked ? "text-amber-300" : "text-slate-500"}">${t.min === 0 ? "0d" : t.min + "d+"}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderCalendarStrip() {
+      const strip = document.getElementById("calendarStrip");
+      const items = [];
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        const dayData = state.days[key] || { sam: { done: false }, zac: { done: false } };
+        const isSelected = key === state.selectedDate;
+        const label = d.toLocaleDateString(undefined, { weekday: "short" });
+        const num = d.getDate();
+
+        items.push(`
+          <button data-date="${key}" class="shrink-0 w-12 py-2 rounded-xl border text-center transition ${isSelected ? "bg-slate-800 border-amber-400" : "bg-slate-950 border-slate-800"}">
+            <div class="text-[9px] uppercase text-slate-400 font-bold">${label}</div>
+            <div class="text-xs font-black text-white">${num}</div>
+            <div class="flex justify-center gap-1 mt-1">
+              <span class="w-2 h-2 rounded-full ${dayData.sam?.done ? "bg-emerald-400" : "bg-slate-700"}"></span>
+              <span class="w-2 h-2 rounded-full ${dayData.zac?.done ? "bg-sky-400" : "bg-slate-700"}"></span>
+            </div>
+          </button>
+        `);
+      }
+      strip.innerHTML = items.join("");
+      strip.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.selectedDate = btn.dataset.date;
+          zacDodgeCount = 0;
+          document.getElementById("toggleZacDoneBtn").style.transform = "";
+          saveState();
+          renderAll();
+        });
+      });
+      document.getElementById("selectedDateLabel").textContent = state.selectedDate;
+    }
+
+    function renderWorkouts() {
+      const day = getDayObj(state.selectedDate);
+
+      const samList = document.getElementById("samChecklist");
+      samList.innerHTML = SAM_ITEMS.map(item => {
+        const checked = !!day.sam.checks[item.id];
+        return `
+          <label class="flex items-center gap-2.5 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 cursor-pointer">
+            <input type="checkbox" data-sam-check="${item.id}" ${checked ? "checked" : ""} class="w-4 h-4 accent-emerald-400 shrink-0" />
+            <span class="text-xs ${checked ? "line-through text-slate-500" : "text-slate-200"}">${item.label}</span>
+          </label>
+        `;
+      }).join("");
+      samList.querySelectorAll("input").forEach(inp => {
+        inp.addEventListener("change", () => {
+          day.sam.checks[inp.dataset.samCheck] = inp.checked;
+          saveState();
+          renderWorkouts();
+        });
+      });
+
+      document.getElementById("samPRDisplay").textContent = state.samPR || 0;
+      document.getElementById("samPRBar").style.width = `${Math.min(100, state.samPR || 0)}%`;
+      document.getElementById("samPushupInput").value = day.sam.reps || "";
+      document.getElementById("samDoneBadge").textContent = day.sam.done ? "Done" : "Pending";
+      document.getElementById("samDoneBadge").className = day.sam.done
+        ? "text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 shrink-0"
+        : "text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-slate-800 text-slate-400 shrink-0";
+      document.getElementById("toggleSamDoneBtn").textContent = day.sam.done ? "Completed ✓ (Undo)" : "Mark Sam's Day Complete";
+
+      const mode = day.zac.mode || "gym";
+      document.getElementById("zacModeTag").textContent = `PPL • ${mode.toUpperCase()}`;
+      document.getElementById("zacModeGym").className = mode === "gym"
+        ? "flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-sky-500 text-slate-950"
+        : "flex-1 py-1.5 rounded-lg text-xs font-bold transition text-slate-400";
+      document.getElementById("zacModeHome").className = mode === "home"
+        ? "flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-sky-500 text-slate-950"
+        : "flex-1 py-1.5 rounded-lg text-xs font-bold transition text-slate-400";
+
+      const zacList = document.getElementById("zacChecklist");
+      zacList.innerHTML = ZAC_ITEMS[mode].map(item => {
+        const checked = !!day.zac.checks[item.id];
+        return `
+          <label class="flex items-center gap-2.5 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 cursor-pointer">
+            <input type="checkbox" data-zac-check="${item.id}" ${checked ? "checked" : ""} class="w-4 h-4 accent-sky-400 shrink-0" />
+            <span class="text-xs ${checked ? "line-through text-slate-500" : "text-slate-200"}">${item.label}</span>
+          </label>
+        `;
+      }).join("");
+      zacList.querySelectorAll("input").forEach(inp => {
+        inp.addEventListener("change", () => {
+          day.zac.checks[inp.dataset.zacCheck] = inp.checked;
+          saveState();
+          renderWorkouts();
+        });
+      });
+
+      document.getElementById("zacNotesInput").value = day.zac.notes || "";
+      document.getElementById("zacDoneBadge").textContent = day.zac.done ? `Done (${mode})` : "Pending";
+      document.getElementById("zacDoneBadge").className = day.zac.done
+        ? "text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-sky-500/20 text-sky-300 shrink-0"
+        : "text-[10px] font-black uppercase px-2 py-1 rounded-lg bg-slate-800 text-slate-400 shrink-0";
+      document.getElementById("toggleZacDoneBtn").textContent = day.zac.done ? "Completed ✓ (Undo)" : "Mark Zac's Day Complete";
+    }
+
+    function renderFeed() {
+      const chips = document.getElementById("quickChips");
+      chips.innerHTML = QUICK_CHIPS.map(c =>
+        `<button class="text-[11px] bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 px-2.5 py-1 rounded-full transition" data-chip="${c}">${c}</button>`
+      ).join("");
+      chips.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => pushFeed(state.activeUser === "sam" ? "Sam" : "Zac", btn.dataset.chip));
+      });
+
+      const list = document.getElementById("feedList");
+      list.innerHTML = state.feed.slice().reverse().map(m => `
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2">
+          <div class="flex items-center justify-between text-[10px] text-slate-400">
+            <span class="font-bold text-amber-300">${m.user}</span>
+            <span>${m.ts}</span>
+          </div>
+          <div class="text-xs text-slate-200 mt-0.5">${m.text}</div>
+        </div>
+      `).join("");
+    }
+
+    function pushFeed(user, text) {
+      if (!text || !text.trim()) return;
+      state.feed.push({
+        user,
+        text: text.trim(),
+        ts: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      if (state.feed.length > 50) state.feed.shift();
+      saveState();
+      renderFeed();
+    }
+
+    function renderUserSwitch() {
+      const sBtn = document.getElementById("switchSam");
+      const zBtn = document.getElementById("switchZac");
+      if (state.activeUser === "sam") {
+        sBtn.className = "px-3 py-1 rounded-lg text-xs font-bold transition bg-emerald-500 text-slate-950";
+        zBtn.className = "px-3 py-1 rounded-lg text-xs font-bold transition text-slate-400";
+      } else {
+        zBtn.className = "px-3 py-1 rounded-lg text-xs font-bold transition bg-sky-500 text-slate-950";
+        sBtn.className = "px-3 py-1 rounded-lg text-xs font-bold transition text-slate-400";
+      }
+    }
+
+    function renderAll() {
+      renderCountdown();
+      renderPeelBoard();
+      renderUserSwitch();
+      renderLeaderboard();
+      renderCalendarStrip();
+      renderWorkouts();
+      renderFeed();
+    }
+
+    document.getElementById("vaultToggleBtn").addEventListener("click", () => {
+      document.getElementById("vaultDrawer").classList.toggle("hidden");
+    });
+
+    document.getElementById("switchSam").addEventListener("click", () => {
+      state.activeUser = "sam";
+      saveState();
+      renderAll();
+    });
+    document.getElementById("switchZac").addEventListener("click", () => {
+      state.activeUser = "zac";
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("saveSamRepsBtn").addEventListener("click", () => {
+      const val = parseInt(document.getElementById("samPushupInput").value, 10) || 0;
+      const day = getDayObj(state.selectedDate);
+      day.sam.reps = val;
+      if (val > (state.samPR || 0)) state.samPR = val;
+      saveState();
+      renderWorkouts();
+      pushFeed("Sam", `Logged ${val} push-up reps (PR: ${state.samPR}/100) 💪`);
+    });
+
+    document.getElementById("toggleSamDoneBtn").addEventListener("click", () => {
+      const day = getDayObj(state.selectedDate);
+      day.sam.done = !day.sam.done;
+      saveState();
+      renderAll();
+      if (day.sam.done) pushFeed("Sam", `Completed ${state.selectedDate} (6+ mi run + calisthenics) — peeled a tile! ✅`);
+    });
+
+    document.getElementById("zacModeGym").addEventListener("click", () => {
+      getDayObj(state.selectedDate).zac.mode = "gym";
+      saveState();
+      renderWorkouts();
+    });
+    document.getElementById("zacModeHome").addEventListener("click", () => {
+      getDayObj(state.selectedDate).zac.mode = "home";
+      saveState();
+      renderWorkouts();
+    });
+
+    document.getElementById("zacNotesInput").addEventListener("input", (e) => {
+      getDayObj(state.selectedDate).zac.notes = e.target.value;
+      saveState();
+    });
+
+    // Zac's Prime-Number-Day Button Dodge (moves twice before locking in)
+    document.getElementById("toggleZacDoneBtn").addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      const day = getDayObj(state.selectedDate);
+
+      if (!day.zac.done && isPrimeDay(state.selectedDate) && zacDodgeCount < 2) {
+        zacDodgeCount++;
+        const shifts = zacDodgeCount === 1
+          ? ["translateX(28px)", "rotate(1.5deg)"]
+          : ["translateX(-28px)", "rotate(-1.5deg)"];
+        btn.style.transition = "transform 0.16s ease";
+        btn.style.transform = `${shifts[0]} ${shifts[1]}`;
+        btn.textContent = zacDodgeCount === 1
+          ? "Nope! Prime day tax (1/2) — click again 😈"
+          : "Almost! One more dodge (2/2) 🏃";
+        return;
+      }
+
+      zacDodgeCount = 0;
+      btn.style.transform = "";
+      day.zac.done = !day.zac.done;
+      saveState();
+      renderAll();
+      if (day.zac.done) {
+        const extra = isPrimeDay(state.selectedDate) ? " (survived the prime day dodge 😂)" : "";
+        pushFeed("Zac", `Completed ${state.selectedDate} PPL (${day.zac.mode.toUpperCase()})${extra} — peeled a tile! ✅`);
+      }
+    });
+
+    document.getElementById("sendChatBtn").addEventListener("click", () => {
+      const inp = document.getElementById("chatInput");
+      pushFeed(state.activeUser === "sam" ? "Sam" : "Zac", inp.value);
+      inp.value = "";
+    });
+
+    // 3:00 Plank Timer
+    let plankSec = 180;
+    let plankInterval = null;
+    function updatePlankDisplay() {
+      const m = String(Math.floor(plankSec / 60)).padStart(2, "0");
+      const s = String(plankSec % 60).padStart(2, "0");
+      document.getElementById("plankTimerDisplay").textContent = `${m}:${s}`;
+    }
+    document.getElementById("plankStartBtn").addEventListener("click", () => {
+      const btn = document.getElementById("plankStartBtn");
+      if (plankInterval) {
+        clearInterval(plankInterval);
+        plankInterval = null;
+        btn.textContent = "Start";
+      } else {
+        btn.textContent = "Pause";
+        plankInterval = setInterval(() => {
+          if (plankSec > 0) {
+            plankSec--;
+            updatePlankDisplay();
+          } else {
+            clearInterval(plankInterval);
+            plankInterval = null;
+            btn.textContent = "Done!";
+            pushFeed("Sam", "Hit a full 3:00 APFT plank hold! 🔥");
+          }
+        }, 1000);
+      }
+    });
+    document.getElementById("plankResetBtn").addEventListener("click", () => {
+      clearInterval(plankInterval);
+      plankInterval = null;
+      plankSec = 180;
+      document.getElementById("plankStartBtn").textContent = "Start";
+      updatePlankDisplay();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
