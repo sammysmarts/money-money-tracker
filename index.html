@@ -107,6 +107,20 @@
       </div>
     </section>
 
+    <!-- Monthly Recap Card -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-lg">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-black tracking-wide text-amber-400 uppercase">Monthly Recap</h2>
+          <p class="text-[11px] text-slate-400">Totals for whichever month you're viewing</p>
+        </div>
+        <select id="recapMonthSelect" class="bg-slate-950 border border-slate-700 text-amber-300 font-bold rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:border-amber-400">
+        </select>
+      </div>
+
+      <div id="recapBody" class="space-y-2.5"></div>
+    </section>
+
     <!-- Leaderboard Cards -->
     <section class="grid grid-cols-2 gap-3">
       <!-- Sam Card -->
@@ -171,7 +185,7 @@
         <div id="selectedDateLabel" class="text-xs font-bold text-slate-300"></div>
       </div>
 
-      <!-- Horizontal 14-day Calendar Strip -->
+      <!-- Horizontal 7-day Calendar Strip -->
       <div id="calendarStrip" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
     </section>
 
@@ -843,6 +857,113 @@
       }).join("");
     }
 
+    function renderMonthlyRecap() {
+      const sel = document.getElementById("recapMonthSelect");
+      const body = document.getElementById("recapBody");
+      if (!sel || !body) return;
+
+      // Build list of months: current month + any month present in state.days
+      const todayParts = getTodayStr().split("-");
+      const currentYM = `${todayParts[0]}-${todayParts[1]}`;
+      const ymSet = new Set([currentYM]);
+      Object.keys(state.days || {}).forEach(k => {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k)) ymSet.add(k.slice(0, 7));
+      });
+      const yms = Array.from(ymSet).sort().reverse();
+
+      const prevVal = sel.value && ymSet.has(sel.value) ? sel.value : state.selectedDate.slice(0, 7);
+      sel.innerHTML = yms.map(ym => {
+        const [y, m] = ym.split("-").map(n => parseInt(n, 10));
+        const label = new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+        return `<option value="${ym}" ${ym === prevVal ? "selected" : ""}>${label}</option>`;
+      }).join("");
+
+      const activeYM = sel.value || currentYM;
+      const [yearNum, monthNum] = activeYM.split("-").map(n => parseInt(n, 10));
+      const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
+      const prefix = `${activeYM}-`;
+
+      let samDays = 0, zacDays = 0, bothDays = 0;
+      let samPushupTotal = 0, samPushupMax = 0, samPushupDays = 0;
+      let zacGymDays = 0, zacHomeDays = 0;
+      const zacNotesList = [];
+
+      Object.keys(state.days || {}).sort().forEach(key => {
+        if (!key.startsWith(prefix)) return;
+        const d = state.days[key];
+        const sDone = !!d.sam?.done;
+        const zDone = !!d.zac?.done;
+        if (sDone) samDays++;
+        if (zDone) zacDays++;
+        if (sDone && zDone) bothDays++;
+
+        const reps = parseInt(d.sam?.reps, 10) || 0;
+        if (reps > 0) {
+          samPushupTotal += reps;
+          samPushupDays++;
+          if (reps > samPushupMax) samPushupMax = reps;
+        }
+
+        if (zDone) {
+          if ((d.zac?.mode || "gym") === "home") zacHomeDays++;
+          else zacGymDays++;
+        }
+        if (d.zac?.notes && d.zac.notes.trim()) {
+          zacNotesList.push({ day: key.slice(8), note: d.zac.notes.trim() });
+        }
+      });
+
+      const pct = Math.round((bothDays / daysInMonth) * 100);
+      const avgReps = samPushupDays > 0 ? Math.round(samPushupTotal / samPushupDays) : 0;
+
+      body.innerHTML = `
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
+            <div class="text-[10px] uppercase text-slate-400">Team Days</div>
+            <div class="text-base font-black text-fuchsia-400">${bothDays} / ${daysInMonth}</div>
+            <div class="text-[9px] text-slate-500">${pct}% revealed</div>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
+            <div class="text-[10px] uppercase text-slate-400">Sammy C</div>
+            <div class="text-base font-black text-emerald-400">${samDays}d</div>
+            <div class="text-[9px] text-slate-500">completed</div>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
+            <div class="text-[10px] uppercase text-slate-400">Zac (ZL)</div>
+            <div class="text-base font-black text-sky-400">${zacDays}d</div>
+            <div class="text-[9px] text-slate-500">${zacGymDays} gym • ${zacHomeDays} home</div>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/70 border border-emerald-500/20 rounded-xl p-3 space-y-1">
+          <div class="text-[10px] uppercase font-bold text-emerald-400">Sammy C Push-up Stats</div>
+          <div class="grid grid-cols-3 gap-2 text-center pt-1">
+            <div>
+              <div class="text-lg font-black text-white">${samPushupTotal}</div>
+              <div class="text-[9px] text-slate-400 uppercase">Total Reps</div>
+            </div>
+            <div>
+              <div class="text-lg font-black text-emerald-300">${samPushupMax}</div>
+              <div class="text-[9px] text-slate-400 uppercase">Best Day</div>
+            </div>
+            <div>
+              <div class="text-lg font-black text-slate-200">${avgReps}</div>
+              <div class="text-[9px] text-slate-400 uppercase">Avg / Log</div>
+            </div>
+          </div>
+        </div>
+
+        ${zacNotesList.length ? `
+          <div class="bg-slate-950/70 border border-sky-500/20 rounded-xl p-3 space-y-1">
+            <div class="text-[10px] uppercase font-bold text-sky-400">Zac's Logged Notes (${zacNotesList.length})</div>
+            <div class="space-y-1 max-h-24 overflow-y-auto pr-1">
+              ${zacNotesList.slice().reverse().map(n => `<div class="text-[11px] text-slate-300"><span class="font-bold text-sky-300">Day ${parseInt(n.day, 10)}:</span> ${n.note}</div>`).join("")}
+            </div>
+          </div>
+        ` : `<div class="text-[10px] text-slate-500 text-center">No Zac weight/rep notes logged for this month yet.</div>`}
+      `;
+    }
+
     function renderLeaderboard() {
       const sStreak = calcStreak("sam");
       const zStreak = calcStreak("zac");
@@ -884,7 +1005,7 @@
     function renderCalendarStrip() {
       const strip = document.getElementById("calendarStrip");
       const items = [];
-      for (let i = 13; i >= 0; i--) {
+      for (let i = 6; i >= 0; i--) {
         const d = new Date();
         d.setDate(d.getDate() - i);
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -1049,6 +1170,7 @@
     function renderAll() {
       renderCountdown();
       renderPeelBoard();
+      renderMonthlyRecap();
       renderUserSwitch();
       renderLeaderboard();
       renderCalendarStrip();
@@ -1263,6 +1385,11 @@
           setTimeout(() => pCopy.textContent = "Copy All 12 Months Block", 2000);
         } catch (e) {}
       });
+    }
+
+    const recapSel = document.getElementById("recapMonthSelect");
+    if (recapSel) {
+      recapSel.addEventListener("change", () => renderMonthlyRecap());
     }
 
     const syncInp = document.getElementById("input-sync-code");
