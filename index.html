@@ -915,87 +915,179 @@
       const activeYM = sel.value || currentYM;
       const [yearNum, monthNum] = activeYM.split("-").map(n => parseInt(n, 10));
       const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
-      const prefix = `${activeYM}-`;
 
       let samDays = 0, zacDays = 0, bothDays = 0;
+      let samOnlyDays = 0, zacOnlyDays = 0;
+      let bestTeamStreak = 0, curTeamStreak = 0;
+      let bestSamStreak = 0, curSamStreak = 0;
+      let bestZacStreak = 0, curZacStreak = 0;
+
       let samPushupTotal = 0, samPushupMax = 0, samPushupDays = 0;
+      let samFreeformCount = 0, zacFreeformCount = 0;
       let zacGymDays = 0, zacHomeDays = 0;
-      const zacNotesList = [];
+      const monthlyLogs = [];
 
-      Object.keys(state.days || {}).sort().forEach(key => {
-        if (!key.startsWith(prefix)) return;
-        const d = state.days[key];
-        const sDone = !!d.sam?.done;
-        const zDone = !!d.zac?.done;
-        if (sDone) samDays++;
-        if (zDone) zacDays++;
-        if (sDone && zDone) bothDays++;
+      for (let dNum = 1; dNum <= daysInMonth; dNum++) {
+        const key = `${activeYM}-${String(dNum).padStart(2, "0")}`;
+        const d = (state.days && state.days[key]) ? state.days[key] : null;
+        const sDone = !!d?.sam?.done;
+        const zDone = !!d?.zac?.done;
 
-        const reps = parseInt(d.sam?.reps, 10) || 0;
+        if (sDone) {
+          samDays++;
+          curSamStreak++;
+          if (curSamStreak > bestSamStreak) bestSamStreak = curSamStreak;
+        } else {
+          curSamStreak = 0;
+        }
+
+        if (zDone) {
+          zacDays++;
+          curZacStreak++;
+          if (curZacStreak > bestZacStreak) bestZacStreak = curZacStreak;
+          if ((d.zac?.mode || "gym") === "home") zacHomeDays++;
+          else zacGymDays++;
+        } else {
+          curZacStreak = 0;
+        }
+
+        if (sDone && zDone) {
+          bothDays++;
+          curTeamStreak++;
+          if (curTeamStreak > bestTeamStreak) bestTeamStreak = curTeamStreak;
+        } else {
+          curTeamStreak = 0;
+          if (sDone && !zDone) samOnlyDays++;
+          if (zDone && !sDone) zacOnlyDays++;
+        }
+
+        const reps = parseInt(d?.sam?.reps, 10) || 0;
         if (reps > 0) {
           samPushupTotal += reps;
           samPushupDays++;
           if (reps > samPushupMax) samPushupMax = reps;
         }
 
-        if (zDone) {
-          if ((d.zac?.mode || "gym") === "home") zacHomeDays++;
-          else zacGymDays++;
+        const sFF = (d?.sam?.freeform || "").trim();
+        const zFF = (d?.zac?.freeform || "").trim();
+        const zNote = (d?.zac?.notes || "").trim();
+
+        if (sFF) samFreeformCount++;
+        if (zFF) zacFreeformCount++;
+
+        if (sFF || zFF || zNote) {
+          monthlyLogs.push({ day: dNum, sFF, zFF, zNote });
         }
-        if (d.zac?.notes && d.zac.notes.trim()) {
-          zacNotesList.push({ day: key.slice(8), note: d.zac.notes.trim() });
-        }
-      });
+      }
 
       const pct = Math.round((bothDays / daysInMonth) * 100);
+      const totalFreeform = samFreeformCount + zacFreeformCount;
+      const zlPushupTax = zacFreeformCount * 20;
       const avgReps = samPushupDays > 0 ? Math.round(samPushupTotal / samPushupDays) : 0;
 
+      let holdingItDown = "Tied — both pulling equal weight 🤝";
+      if (samOnlyDays > zacOnlyDays) {
+        holdingItDown = `Sammy C waiting on ZL ${samOnlyDays}x this month`;
+      } else if (zacOnlyDays > samOnlyDays) {
+        holdingItDown = `ZL waiting on Sammy C ${zacOnlyDays}x this month`;
+      }
+
       body.innerHTML = `
+        <!-- 1. Combined Team Headline -->
         <div class="grid grid-cols-3 gap-2 text-center">
-          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
-            <div class="text-[10px] uppercase text-slate-400">Team Days</div>
+          <div class="bg-slate-950/80 border border-fuchsia-500/30 rounded-xl p-2">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Team Days</div>
             <div class="text-base font-black text-fuchsia-400">${bothDays} / ${daysInMonth}</div>
             <div class="text-[9px] text-slate-500">${pct}% revealed</div>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
-            <div class="text-[10px] uppercase text-slate-400">Sammy C</div>
-            <div class="text-base font-black text-emerald-400">${samDays}d</div>
-            <div class="text-[9px] text-slate-500">completed</div>
+          <div class="bg-slate-950/80 border border-amber-500/30 rounded-xl p-2">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Team Streak</div>
+            <div class="text-base font-black text-amber-300">${bestTeamStreak}d</div>
+            <div class="text-[9px] text-slate-500">best run</div>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
-            <div class="text-[10px] uppercase text-slate-400">Zac (ZL)</div>
-            <div class="text-base font-black text-sky-400">${zacDays}d</div>
-            <div class="text-[9px] text-slate-500">${zacGymDays} gym • ${zacHomeDays} home</div>
-          </div>
-        </div>
-
-        <div class="bg-slate-950/70 border border-emerald-500/20 rounded-xl p-3 space-y-1">
-          <div class="text-[10px] uppercase font-bold text-emerald-400">Sammy C Push-up Stats</div>
-          <div class="grid grid-cols-3 gap-2 text-center pt-1">
-            <div>
-              <div class="text-lg font-black text-white">${samPushupTotal}</div>
-              <div class="text-[9px] text-slate-400 uppercase">Total Reps</div>
-            </div>
-            <div>
-              <div class="text-lg font-black text-emerald-300">${samPushupMax}</div>
-              <div class="text-[9px] text-slate-400 uppercase">Best Day</div>
-            </div>
-            <div>
-              <div class="text-lg font-black text-slate-200">${avgReps}</div>
-              <div class="text-[9px] text-slate-400 uppercase">Avg / Log</div>
-            </div>
+          <div class="bg-slate-950/80 border border-purple-500/30 rounded-xl p-2">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Free-Form</div>
+            <div class="text-base font-black text-purple-300">${totalFreeform}</div>
+            <div class="text-[9px] text-slate-500">combined</div>
           </div>
         </div>
 
-        ${zacNotesList.length ? `
-          <div class="bg-slate-950/70 border border-sky-500/20 rounded-xl p-3 space-y-1">
-            <div class="text-[10px] uppercase font-bold text-sky-400">Zac's Logged Notes (${zacNotesList.length})</div>
-            <div class="space-y-1 max-h-24 overflow-y-auto pr-1">
-              ${zacNotesList.slice().reverse().map(n => `<div class="text-[11px] text-slate-300"><span class="font-bold text-sky-300">Day ${parseInt(n.day, 10)}:</span> ${n.note}</div>`).join("")}
+        <!-- 2. Head-to-Head Solo Comparison -->
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl overflow-hidden">
+          <div class="grid grid-cols-3 text-[10px] font-black uppercase bg-slate-900/90 border-b border-slate-800 px-3 py-1.5 text-center">
+            <div class="text-left text-slate-400">Stat</div>
+            <div class="text-emerald-400">Sammy C</div>
+            <div class="text-sky-400">Zac (ZL)</div>
+          </div>
+          <div class="divide-y divide-slate-800/70 text-[11px] text-center">
+            <div class="grid grid-cols-3 px-3 py-1.5 items-center">
+              <div class="text-left text-slate-400 font-semibold">Days Done</div>
+              <div class="font-black text-white">${samDays} / ${daysInMonth}</div>
+              <div class="font-black text-white">${zacDays} / ${daysInMonth}</div>
+            </div>
+            <div class="grid grid-cols-3 px-3 py-1.5 items-center">
+              <div class="text-left text-slate-400 font-semibold">Waiting Days</div>
+              <div class="font-bold text-emerald-300">${samOnlyDays}</div>
+              <div class="font-bold text-sky-300">${zacOnlyDays}</div>
+            </div>
+            <div class="grid grid-cols-3 px-3 py-1.5 items-center">
+              <div class="text-left text-slate-400 font-semibold">Best Streak</div>
+              <div class="font-bold text-white">${bestSamStreak}d</div>
+              <div class="font-bold text-white">${bestZacStreak}d</div>
+            </div>
+            <div class="grid grid-cols-3 px-3 py-1.5 items-center">
+              <div class="text-left text-slate-400 font-semibold">Free-Form</div>
+              <div class="font-bold text-purple-300">${samFreeformCount}</div>
+              <div class="font-bold text-purple-300">${zacFreeformCount}</div>
+            </div>
+            <div class="grid grid-cols-3 px-3 py-2 items-center">
+              <div class="text-left text-slate-400 font-semibold">Signature</div>
+              <div class="text-[10px] leading-tight text-emerald-200"><strong class="text-white">${samPushupTotal}</strong> push-ups<br/><span class="text-slate-400">best ${samPushupMax} • avg ${avgReps}</span></div>
+              <div class="text-[10px] leading-tight text-sky-200"><strong class="text-white">${zacGymDays}G / ${zacHomeDays}H</strong><br/><span class="text-slate-400">gym / home split</span></div>
             </div>
           </div>
-        ` : `<div class="text-[10px] text-slate-500 text-center">No Zac weight/rep notes logged for this month yet.</div>`}
+        </div>
+
+        <!-- 3. Fun Accountability Strip -->
+        <div class="flex flex-col sm:flex-row gap-2 text-[11px]">
+          <div class="flex-1 bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+            <span class="text-slate-400 font-bold shrink-0">Holding It Down:</span>
+            <span class="text-amber-300 font-bold text-right truncate">${holdingItDown}</span>
+          </div>
+          <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 flex items-center justify-between gap-2 shrink-0">
+            <span class="text-amber-200 font-bold">ZL Push-up Tax:</span>
+            <span class="text-amber-400 font-black">${zlPushupTax} owed</span>
+          </div>
+        </div>
+
+        <!-- 4. Collapsible Logs & Notes -->
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl overflow-hidden">
+          <button type="button" id="toggleRecapLogsBtn" class="w-full px-3 py-2 flex items-center justify-between text-[11px] font-bold text-slate-300 hover:bg-slate-800/50 transition">
+            <span>View Monthly Logs (${monthlyLogs.length})</span>
+            <span id="toggleRecapLogsArrow" class="text-slate-500">▼</span>
+          </button>
+          <div id="recapLogsDrawer" class="hidden border-t border-slate-800/80 px-3 py-2 space-y-1.5 max-h-40 overflow-y-auto">
+            ${monthlyLogs.length ? monthlyLogs.slice().reverse().map(entry => `
+              <div class="text-[11px] bg-slate-900/70 border border-slate-800 rounded-lg px-2.5 py-1.5 space-y-0.5">
+                <div class="text-[10px] font-black text-amber-300">Day ${entry.day}</div>
+                ${entry.sFF ? `<div class="text-emerald-200"><span class="font-bold">Sammy C (Free-form):</span> ${entry.sFF}</div>` : ""}
+                ${entry.zFF ? `<div class="text-purple-200"><span class="font-bold">ZL (Free-form):</span> ${entry.zFF}</div>` : ""}
+                ${entry.zNote ? `<div class="text-sky-200"><span class="font-bold">ZL Note:</span> ${entry.zNote}</div>` : ""}
+              </div>
+            `).join("") : `<div class="text-[10px] text-slate-500 text-center py-1">No notes or free-form logs recorded this month yet.</div>`}
+          </div>
+        </div>
       `;
+
+      const toggleBtn = document.getElementById("toggleRecapLogsBtn");
+      const drawer = document.getElementById("recapLogsDrawer");
+      const arrow = document.getElementById("toggleRecapLogsArrow");
+      if (toggleBtn && drawer && arrow) {
+        toggleBtn.addEventListener("click", () => {
+          const isHidden = drawer.classList.toggle("hidden");
+          arrow.textContent = isHidden ? "▼" : "▲";
+        });
+      }
     }
 
     function renderLeaderboard() {
