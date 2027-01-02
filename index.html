@@ -286,15 +286,15 @@
         Log Free-Form &amp; Count Today ✓
       </button>
 
-      <!-- After-the-fact ZL Push-up Tax Button (shows when ZL logged free-form and hasn't paid yet) -->
+      <!-- After-the-fact ZL Tax Button (shows when ZL logged free-form and hasn't paid yet) -->
       <div id="zlTaxPendingBar" class="hidden bg-amber-500/10 border border-amber-500/40 rounded-xl p-3 space-y-2 text-center">
-        <div class="text-[11px] font-bold text-amber-300">20 Push-up Tax Pending for this day</div>
+        <div id="zlTaxPendingText" class="text-[11px] font-bold text-amber-300">Bonus Tax Pending for this day</div>
         <button id="zlDidTaxInlineBtn" class="w-full py-2 rounded-xl font-black text-xs bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">
-          I did the 20 push-ups! 🎉
+          I did the tax! 🎉
         </button>
       </div>
       <div id="zlTaxPaidBadge" class="hidden bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2 text-center text-[11px] font-black text-emerald-300">
-        ✅ 20 Push-up Tax Paid for this day!
+        ✅ Bonus Tax Paid for this day!
       </div>
     </section>
 
@@ -304,15 +304,15 @@
         <div class="text-3xl">👀</div>
         <h3 class="text-lg font-black text-amber-400">Hold on, ZL...</h3>
         <p id="zlRoastMessage" class="text-sm text-slate-200 leading-snug"></p>
-        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-bold text-emerald-300">
-          ✅ Your day still counted — now drop and knock out those 20!
+        <div id="zlRoastTaxBadge" class="bg-slate-950 border border-amber-400/40 rounded-xl p-3 text-sm font-black text-amber-300">
+          🎲 Tax Assigned!
         </div>
         <div class="space-y-2 pt-1">
           <button id="zlDidTaxBtn" class="w-full py-2.5 rounded-xl font-black text-xs bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">
-            I did the 20 push-ups! 🎉
+            I did the tax! 🎉
           </button>
           <button id="closeZlRoastBtn" class="w-full py-1.5 rounded-xl font-bold text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-400 transition">
-            Close (I'll owe 'em later)
+            Close (I'll owe it later)
           </button>
         </div>
       </div>
@@ -414,7 +414,9 @@
             checks: Object.assign({}, r.zac?.checks || {}, l.zac?.checks || {}),
             notes: l.zac?.notes || r.zac?.notes || "",
             freeform: l.zac?.freeform || r.zac?.freeform || "",
-            taxPaid: !!(l.zac?.taxPaid || r.zac?.taxPaid)
+            taxPaid: !!(l.zac?.taxPaid || r.zac?.taxPaid),
+            taxLabel: l.zac?.taxLabel || r.zac?.taxLabel || "",
+            taxIndex: (l.zac?.taxIndex ?? r.zac?.taxIndex ?? null)
           }
         };
       });
@@ -1105,8 +1107,8 @@
             <span class="text-amber-300 font-bold text-right truncate">${holdingItDown}</span>
           </div>
           <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 flex items-center justify-between gap-2 shrink-0">
-            <span class="text-amber-200 font-bold">ZL Push-up Tax:</span>
-            <span class="text-amber-400 font-black">${zlPushupTax} owed${zacTaxPaidCount ? ` (${zacTaxPaidCount * 20} paid)` : ""}</span>
+            <span class="text-amber-200 font-bold">ZL Bonus Tax:</span>
+            <span class="text-amber-400 font-black">${zacFreeformCount} owed${zacTaxPaidCount ? ` (${zacTaxPaidCount} paid)` : ""}</span>
           </div>
         </div>
 
@@ -1310,10 +1312,16 @@
         if (taxPending && taxPaid) {
           const hasZacFF = !!(day.zac && day.zac.freeform && day.zac.freeform.trim());
           const isPaid = !!(day.zac && day.zac.taxPaid);
+          const taxLabel = day.zac?.taxLabel || "20 Push-ups";
+          const pendingTxt = document.getElementById("zlTaxPendingText");
+          const inlineBtn = document.getElementById("zlDidTaxInlineBtn");
           if (who === "zac" && hasZacFF && !isPaid) {
+            if (pendingTxt) pendingTxt.textContent = `Tax Pending: ${taxLabel}`;
+            if (inlineBtn) inlineBtn.textContent = `I did ${taxLabel}! 🎉`;
             taxPending.classList.remove("hidden");
             taxPaid.classList.add("hidden");
           } else if (who === "zac" && hasZacFF && isPaid) {
+            taxPaid.textContent = `✅ Tax Paid: ${taxLabel}!`;
             taxPending.classList.add("hidden");
             taxPaid.classList.remove("hidden");
           } else {
@@ -1626,18 +1634,35 @@
       recapSel.addEventListener("change", () => renderMonthlyRecap());
     }
 
-    // Daily-rotating ZL free-form roast messages (changes based on the day of week)
-    function getZLRoastMessage(dateStr) {
+    // Numbered ZL Bonus Tax Pool (1–8), picked based on the exact second he presses the button!
+    const ZL_TAX_POOL = [
+      { id: 1, label: "20 Push-ups",          short: "20 push-ups" },
+      { id: 2, label: "60s Plank",            short: "a 60s plank" },
+      { id: 3, label: "20 Split Leg Squats",  short: "20 split leg squats (10/side)" },
+      { id: 4, label: "25 Full Squats",       short: "25 full squats" },
+      { id: 5, label: "45s Reverse Plank",    short: "a 45s reverse plank" },
+      { id: 6, label: "15 Burpees",           short: "15 burpees" },
+      { id: 7, label: "60s Wall Sit",         short: "a 60s wall sit" },
+      { id: 8, label: "30s Hollow Body Hold", short: "a 30s hollow body hold" }
+    ];
+
+    function pickZLTaxByButtonPress() {
+      const now = new Date();
+      const idx = now.getSeconds() % ZL_TAX_POOL.length;
+      return ZL_TAX_POOL[idx];
+    }
+
+    function getZLRoastMessage(dateStr, taxItem) {
       const [y, m, d] = dateStr.split("-").map(n => parseInt(n, 10));
       const dow = new Date(y, m - 1, d).getDay(); // 0=Sun..6=Sat
       const roasts = [
-        "Sunday free-form? Respectable... but you definitely could've done more. Knock out 20 push-ups too.",
-        "Monday free-form?! It's literally the start of the week, ZL. You could've done more — drop and give me 20 push-ups.",
-        "Solid effort for a Tuesday, I guess, but you could've done more. Add 20 push-ups right now.",
-        "Hump day shortcut detected. You could've done more, Zac — do 20 push-ups to make it official.",
-        "Thursday free-form logged. Don't stop there — you could've done more. Knock out 20 push-ups!",
-        "Trying to coast into the weekend on a Friday? You could've done more. 20 push-ups too, no excuses.",
-        "Saturday free-form? Better than zero, but you could've done more. Knock out 20 push-ups and earn that beer."
+        `Sunday free-form? Respectable... but you definitely could've done more. Spin #${taxItem.id}: knock out ${taxItem.short}.`,
+        `Monday free-form?! It's literally the start of the week, ZL. Spin #${taxItem.id}: drop and do ${taxItem.short}.`,
+        `Solid effort for a Tuesday, I guess, but you could've done more. Spin #${taxItem.id}: add ${taxItem.short} right now.`,
+        `Hump day shortcut detected. You could've done more, Zac. Spin #${taxItem.id}: do ${taxItem.short} to make it official.`,
+        `Thursday free-form logged. Don't stop there — you could've done more. Spin #${taxItem.id}: knock out ${taxItem.short}!`,
+        `Trying to coast into the weekend on a Friday? Spin #${taxItem.id}: ${taxItem.short} too, no excuses.`,
+        `Saturday free-form? Better than zero, but you could've done more. Spin #${taxItem.id}: knock out ${taxItem.short} and earn that beer.`
       ];
       return roasts[dow] || roasts[1];
     }
@@ -1655,6 +1680,15 @@
         const day = getDayObj(state.selectedDate);
         day[who].freeform = text;
         day[who].done = true;
+
+        let assignedTax = null;
+        if (who === "zac") {
+          assignedTax = pickZLTaxByButtonPress();
+          day.zac.taxIndex = assignedTax.id;
+          day.zac.taxLabel = assignedTax.label;
+          day.zac.taxPaid = false;
+        }
+
         saveState();
         renderAll();
 
@@ -1664,13 +1698,18 @@
         const tileNote = otherDone
           ? " — both done, peeled a tile! ✅"
           : ` — waiting on ${otherLabel} to peel today's tile! ⏳`;
-        pushFeed(label, `Free-form (${state.selectedDate}): "${text}"${tileNote}`);
+        const taxNote = assignedTax ? ` [Tax #${assignedTax.id}: ${assignedTax.label}]` : "";
+        pushFeed(label, `Free-form (${state.selectedDate}): "${text}"${taxNote}${tileNote}`);
 
-        if (who === "zac") {
+        if (who === "zac" && assignedTax) {
           const modal = document.getElementById("zlRoastModal");
           const msg = document.getElementById("zlRoastMessage");
+          const badge = document.getElementById("zlRoastTaxBadge");
+          const taxBtn = document.getElementById("zlDidTaxBtn");
           if (modal && msg) {
-            msg.textContent = getZLRoastMessage(state.selectedDate);
+            msg.textContent = getZLRoastMessage(state.selectedDate, assignedTax);
+            if (badge) badge.textContent = `🎲 #${assignedTax.id} — ${assignedTax.label}`;
+            if (taxBtn) taxBtn.textContent = `I did ${assignedTax.label}! 🎉`;
             modal.classList.remove("hidden");
           }
         }
@@ -1684,37 +1723,176 @@
       });
     }
 
+    const ZL_CELEBRATIONS = [
+      {
+        emoji: "🎆✨🎇",
+        title: "FIREWORKS FOR ZL!",
+        titleCls: "text-amber-400",
+        msg: (t) => `Boom! You actually knocked out ${t}. Sammy C approves.`,
+        badge: (t) => `${t} Paid • Fireworks`,
+        badgeCls: "bg-amber-500/15 border-amber-400/40 text-amber-300",
+        feed: (t) => `Paid the ${t} tax! Earned the fireworks screen 🎆`
+      },
+      {
+        emoji: "🫂❤️",
+        title: "BIG HUG FOR ZL!",
+        titleCls: "text-emerald-400",
+        msg: (t) => `Bring it in, big guy. ${t} logged — proud of you.`,
+        badge: () => "Teamwork Hug Unlocked 🤗",
+        badgeCls: "bg-emerald-500/15 border-emerald-400/40 text-emerald-300",
+        feed: (t) => `Paid the ${t} tax! Earned a big hug 🫂`
+      },
+      {
+        emoji: "🎊🎉🥳",
+        title: "CONFETTI SHOWER!",
+        titleCls: "text-fuchsia-400",
+        msg: (t) => `Pop the streamers! ${t} is officially in the books.`,
+        badge: (t) => `${t} • Confetti Earned`,
+        badgeCls: "bg-fuchsia-500/15 border-fuchsia-400/40 text-fuchsia-300",
+        feed: (t) => `Paid the ${t} tax! Earned a confetti shower 🎉`
+      },
+      {
+        emoji: "🏆👑✨",
+        title: "CHAMPIONSHIP TROPHY!",
+        titleCls: "text-yellow-400",
+        msg: (t) => `Raise the banner, ZL. ${t} handled like a pro.`,
+        badge: () => "Gold Tier Effort 🏆",
+        badgeCls: "bg-yellow-500/15 border-yellow-400/40 text-yellow-300",
+        feed: (t) => `Paid the ${t} tax! Lifted the trophy 🏆`
+      },
+      {
+        emoji: "🚀🌕🔥",
+        title: "ROCKET LAUNCH!",
+        titleCls: "text-sky-400",
+        msg: (t) => `3... 2... 1... Liftoff! ${t} sent straight to the moon.`,
+        badge: () => "Mission Accomplished 🚀",
+        badgeCls: "bg-sky-500/15 border-sky-400/40 text-sky-300",
+        feed: (t) => `Paid the ${t} tax! Rocket launch unlocked 🚀`
+      },
+      {
+        emoji: "🍺🍻🥶",
+        title: "COLD ONE EARNED!",
+        titleCls: "text-amber-300",
+        msg: (t) => `Crack a cold 420 or Tropicalia — ${t} just bought you a crisp pour.`,
+        badge: () => "Brewery Pass Approved 🍺",
+        badgeCls: "bg-amber-500/15 border-amber-300/40 text-amber-200",
+        feed: (t) => `Paid the ${t} tax! Earned a cold one 🍺`
+      },
+      {
+        emoji: "🔥🔥🌋",
+        title: "ON FIRE, ZL!",
+        titleCls: "text-orange-400",
+        msg: (t) => `Someone grab the extinguisher. ${t} was straight heat.`,
+        badge: () => "Absolute Heater 🔥",
+        badgeCls: "bg-orange-500/15 border-orange-400/40 text-orange-300",
+        feed: (t) => `Paid the ${t} tax! Straight fire 🔥`
+      },
+      {
+        emoji: "💸🤑💰",
+        title: "MONEY MONEY!",
+        titleCls: "text-emerald-300",
+        msg: (t) => `Protecting that $50 pot! ${t} cleared and accounted for.`,
+        badge: () => "$50 Pot Protected 💸",
+        badgeCls: "bg-emerald-500/15 border-emerald-300/40 text-emerald-200",
+        feed: (t) => `Paid the ${t} tax! Money money 💸`
+      },
+      {
+        emoji: "🫡🇺🇸🎖️",
+        title: "SALUTE, SOLDIER!",
+        titleCls: "text-sky-300",
+        msg: (t) => `Task complete. ${t} logged with full honors.`,
+        badge: () => "Bonus Tax Cleared 🫡",
+        badgeCls: "bg-sky-500/15 border-sky-300/40 text-sky-200",
+        feed: (t) => `Paid the ${t} tax! Earned a salute 🫡`
+      },
+      {
+        emoji: "💪⚡🦾",
+        title: "BEAST MODE!",
+        titleCls: "text-purple-400",
+        msg: (t) => `Light weight! ${t} didn't stand a chance.`,
+        badge: () => "Power Surge ⚡",
+        badgeCls: "bg-purple-500/15 border-purple-400/40 text-purple-300",
+        feed: (t) => `Paid the ${t} tax! Beast mode activated 💪`
+      },
+      {
+        emoji: "🏀🔥⛹️",
+        title: "HUMAN HIGHLIGHT FILM!",
+        titleCls: "text-red-400",
+        msg: (t) => `From downtown! ${t} hits nothing but net.`,
+        badge: () => "Highlight Reel 🏀",
+        badgeCls: "bg-red-500/15 border-red-400/40 text-red-300",
+        feed: (t) => `Paid the ${t} tax! Highlight reel finish 🏀`
+      },
+      {
+        emoji: "🌋🤯⚡",
+        title: "MIND BLOWN!",
+        titleCls: "text-pink-400",
+        msg: (t) => `Wait... ZL actually did ${t}?! Historic moment.`,
+        badge: () => "Certified Miracle 🤯",
+        badgeCls: "bg-pink-500/15 border-pink-400/40 text-pink-300",
+        feed: (t) => `Paid the ${t} tax! Certified miracle 🤯`
+      },
+      {
+        emoji: "🥁🎷🎺",
+        title: "STANDING OVATION!",
+        titleCls: "text-indigo-400",
+        msg: (t) => `Queue the brass section — ${t} is officially paid in full.`,
+        badge: () => "Round of Applause 👏",
+        badgeCls: "bg-indigo-500/15 border-indigo-400/40 text-indigo-300",
+        feed: (t) => `Paid the ${t} tax! Standing ovation 🎺`
+      },
+      {
+        emoji: "🦸‍♂️⚡🌟",
+        title: "SUPERHERO STATUS!",
+        titleCls: "text-cyan-400",
+        msg: (t) => `Cape on. ${t} saved the streak and the board.`,
+        badge: () => "Teamwork Hero 🦸",
+        badgeCls: "bg-cyan-500/15 border-cyan-400/40 text-cyan-300",
+        feed: (t) => `Paid the ${t} tax! Superhero status 🦸`
+      },
+      {
+        emoji: "🎯🏹✅",
+        title: "BULLSEYE!",
+        titleCls: "text-lime-400",
+        msg: (t) => `Right down the middle. ${t} locked in clean.`,
+        badge: () => "Dead Center 🎯",
+        badgeCls: "bg-lime-500/15 border-lime-400/40 text-lime-300",
+        feed: (t) => `Paid the ${t} tax! Bullseye 🎯`
+      },
+      {
+        emoji: "🕺🪩✨",
+        title: "VICTORY DANCE!",
+        titleCls: "text-rose-400",
+        msg: (t) => `Drop the disco ball — ${t} is done and dusted.`,
+        badge: () => "Dance Floor Open 🪩",
+        badgeCls: "bg-rose-500/15 border-rose-400/40 text-rose-300",
+        feed: (t) => `Paid the ${t} tax! Victory dance time 🪩`
+      }
+    ];
+
     function triggerZLTaxCelebration() {
       document.getElementById("zlRoastModal")?.classList.add("hidden");
       const day = getDayObj(state.selectedDate);
+      const taxLabel = day.zac?.taxLabel || "Bonus Tax";
       day.zac.taxPaid = true;
       saveState();
       renderAll();
 
-      const isFireworks = Math.random() < 0.5;
+      const pick = ZL_CELEBRATIONS[Math.floor(Math.random() * ZL_CELEBRATIONS.length)];
       const celModal = document.getElementById("zlCelebrationModal");
       const celEmoji = document.getElementById("zlCelEmoji");
       const celTitle = document.getElementById("zlCelTitle");
       const celMsg = document.getElementById("zlCelMsg");
       const celBadge = document.getElementById("zlCelBadge");
       if (celModal && celEmoji && celTitle && celMsg && celBadge) {
-        if (isFireworks) {
-          celEmoji.textContent = "🎆✨🎇";
-          celTitle.textContent = "FIREWORKS FOR ZL!";
-          celTitle.className = "text-xl font-black text-amber-400";
-          celMsg.textContent = "Respect! You actually knocked out the 20 push-up tax. Sammy C approves.";
-          celBadge.textContent = "20/20 Push-up Tax Paid 🔥";
-          celBadge.className = "inline-block bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full";
-        } else {
-          celEmoji.textContent = "🫂❤️";
-          celTitle.textContent = "BIG HUG FOR ZL!";
-          celTitle.className = "text-xl font-black text-emerald-400";
-          celMsg.textContent = "Bring it in, big guy. 20 extra push-ups logged — proud of you.";
-          celBadge.textContent = "Teamwork Hug Unlocked 🤗";
-          celBadge.className = "inline-block bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full";
-        }
+        celEmoji.textContent = pick.emoji;
+        celTitle.textContent = pick.title;
+        celTitle.className = `text-xl font-black ${pick.titleCls}`;
+        celMsg.textContent = pick.msg(taxLabel);
+        celBadge.textContent = pick.badge(taxLabel);
+        celBadge.className = `inline-block border text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full ${pick.badgeCls}`;
         celModal.classList.remove("hidden");
-        pushFeed("Zac", isFireworks ? "Paid the 20 push-up tax! Earned the fireworks screen 🎆" : "Paid the 20 push-up tax! Earned a big hug 🫂");
+        pushFeed("Zac", pick.feed(taxLabel));
       }
     }
 
